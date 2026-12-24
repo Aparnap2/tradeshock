@@ -50,9 +50,9 @@ real and exercised.
 - [x] Unit + PG concurrency/recovery tests
 
 ## M5 Live grounded investigation
-- [ ] Verify live provider path with citation verification + bounded real call budget
-- [ ] Unit tests for accepted/fabricated/error paths + usage persistence
-- [ ] Record real usage evidence
+- [x] Verify live provider path with citation verification + bounded real call budget
+- [x] Unit tests for accepted/fabricated/error paths + usage persistence
+- [x] Record real usage evidence
 
 ## M6 Governed action dispatch + verification
 - [ ] Action dispatch outbox model with idempotency key, leases, receipts

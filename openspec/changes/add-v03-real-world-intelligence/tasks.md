@@ -24,8 +24,8 @@
 - [x] Unit + PG concurrency/recovery tests
 
 ## M5 Live grounded investigation
-- [ ] Grounded live LLM path verified (citation rejection/fallback/usage tests)
-- [ ] One bounded real provider call recorded with usage
+- [x] Grounded live LLM path verified (citation rejection/fallback/usage tests)
+- [x] One bounded real provider call recorded with usage
 
 ## M6 Governed action dispatch & verification
 - [ ] Dispatch outbox + HTTP adapter + read-back verification + recovery
