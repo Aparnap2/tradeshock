@@ -7,6 +7,68 @@
 - Worker: Python module CLI in `apps/api` for due connector polls and action
   dispatch recovery (no new broker dependency).
 
+## Product definition
+TradeShock is a practical supply-chain disruption intelligence and response
+product, not a generic supply-chain dashboard, an autonomous agent framework,
+or an enterprise architecture experiment. Core promise: *Know what changed,
+what it affects, what it might cost, and what to do next.*
+
+Six capabilities:
+1. Monitor — geopolitical developments, trade restrictions, maritime
+   disruptions, weather events, supplier-related news (event-driven ingestion).
+2. Understand exposure — connect events to suppliers, purchase orders,
+   products, warehouses, contracts, dependencies (contextual data
+   intelligence).
+3. Investigate — RAG, bounded agentic reasoning, external sources (agentic
+   AI + persistent workflows).
+4. Predict — disruption probability, financial exposure, potential delays,
+   alternative scenarios (scoped ML pipeline).
+5. Recommend and respond — mitigation options, cost comparison, request
+   approval, execute permitted actions (human-in-the-loop).
+6. Learn and improve — track outcomes, prediction quality, false alerts,
+   investigation effectiveness (feedback and evaluation).
+
+## Architecture scope (keep / drop)
+Keep:
+- PostgreSQL + pgvector (one primary data platform)
+- LangGraph (persistent, bounded investigations)
+- Scikit-learn ML pipeline (reproducible training)
+- Docker sandbox (isolated, resource-limited; scoped to CSV/XLSX/document
+  parsing, untrusted external file processing, feature extraction, ML
+  training/evaluation, reproducible scenario sims)
+- RAG (real embeddings, citations, provenance)
+- Event scheduler (PostgreSQL-backed initially)
+- Outbox and retries (reliable external actions)
+
+Drop for this stage:
+- Kubernetes (not needed)
+- Microservices (keep a modular monolith)
+- Redis/Kafka (only when measured load justifies)
+- Dedicated MLflow infrastructure (start with filesystem/object-storage
+  artifacts and DB metadata)
+
+## ML pipeline scope
+Three prediction problems:
+- Disruption classification: probability an event causes supply disruption
+  (prioritize events).
+- Supplier risk prediction: likelihood of supplier-related delay (early
+  warning).
+- Lead-time prediction: expected delivery delay (inventory and procurement
+  planning).
+
+Pipeline: dataset ingestion and validation, feature engineering, time-aware
+train/validation/test split, baseline, candidate training, evaluation and
+calibration, model artifact registration, human promotion, versioned
+prediction with version and feature provenance, monitoring and retraining.
+
+Synthetic data is for testing infrastructure only; no synthetic-data accuracy
+claims are made.
+
+## Feature gating
+Features are gated by the score
+\( S = 0.35B + 0.25R + 0.20U + 0.20E \) with each factor scored 0–10; a
+feature generally requires \( S \geq 7 \) unless it is security-critical.
+
 ## Data model (migration 0007, reversible)
 1. `events.event_corroborations` — independent observation records:
    `(tenant_id, event_id, source_key)` unique; stores source id, domain,

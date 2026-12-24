@@ -19,6 +19,11 @@ feeds, semantic embeddings, one live LLM call, real HTTP dispatch to the
 controlled receiver, PostgreSQL RLS, worker recovery, and backup/restore are
 real and exercised.
 
+## Product definition & architecture scope
+- [x] Product vision: Supply Chain Disruption Intelligence & Response (not a generic supply-chain dashboard, autonomous agent framework, or enterprise architecture experiment)
+- [x] Six capabilities defined: Monitor, Understand exposure, Investigate, Predict, Recommend and respond, Learn and improve
+- [x] Architecture keep/drop decisions: keep PostgreSQL+pgvector, LangGraph, scikit-learn ML pipeline, scoped Docker sandbox, RAG with real embeddings/citations/provenance, PostgreSQL-backed event scheduler, outbox/retries; drop Kubernetes, microservices, Redis/Kafka, dedicated MLflow infrastructure
+
 ## M0 Baseline & proposal
 - [x] Branch `feat/v03-real-world-intelligence` created off v0.2 head
 - [x] Pre-flight architecture inspection (connectors, RAG, runtime, lifecycle, RLS, worker)

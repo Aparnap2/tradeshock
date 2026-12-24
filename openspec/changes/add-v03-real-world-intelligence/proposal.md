@@ -41,6 +41,23 @@ operationally proven.
   configuration, and action dispatch receipt/verification state in the
   existing routed views.
 
+## Product Direction
+TradeShock is a practical supply-chain disruption intelligence and response
+product, not a generic supply-chain dashboard, an autonomous agent framework,
+or an enterprise architecture experiment. Core promise: *Know what changed,
+what it affects, what it might cost, and what to do next.* Six capabilities:
+Monitor, Understand exposure, Investigate, Predict, Recommend and respond,
+Learn and improve. Architecture scope (keep/drop): keep PostgreSQL + pgvector,
+LangGraph, a scikit-learn ML pipeline, a scoped Docker sandbox, RAG with real
+embeddings/citations/provenance, a PostgreSQL-backed event scheduler, and
+outbox/retries; drop Kubernetes, microservices, Redis/Kafka, and dedicated
+MLflow infrastructure for this stage. ML pipeline scope: disruption
+classification, supplier risk prediction, lead-time prediction. Docker sandbox
+scope: CSV/XLSX/document parsing, untrusted external file processing,
+feature extraction, ML training/evaluation, reproducible scenario sims.
+Feature gating: \( S = 0.35B + 0.25R + 0.20U + 0.20E \), each factor 0–10,
+generally \( S \geq 7 \) unless security-critical.
+
 ## Impact
 - Affected specs: `event-intelligence`, `agent-runtime`, `operational-workspace`,
   `web-shell`, and new `production-hardening`.

@@ -1,5 +1,12 @@
 # Tasks
 
+## Product definition & architecture scope
+- [x] Product vision: Supply Chain Disruption Intelligence & Response (not a generic dashboard / autonomous agent framework / enterprise experiment)
+- [x] Six capabilities defined (Monitor, Understand exposure, Investigate, Predict, Recommend and respond, Learn and improve)
+- [x] Architecture keep/drop decisions recorded (keep: PostgreSQL+pgvector, LangGraph, scikit-learn ML pipeline, scoped Docker sandbox, RAG, PostgreSQL-backed scheduler, outbox/retries; drop: Kubernetes, microservices, Redis/Kafka, dedicated MLflow infrastructure)
+- [x] ML pipeline scope (disruption classification, supplier risk prediction, lead-time prediction) and Docker sandbox scope recorded
+- [x] Feature gating score \( S = 0.35B + 0.25R + 0.20U + 0.20E \) with security-critical exemption
+
 ## M0 Baseline & proposal
 - [x] Baseline checklist + OpenSpec change validated
 
