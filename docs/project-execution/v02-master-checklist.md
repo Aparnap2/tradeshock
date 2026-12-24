@@ -11,14 +11,14 @@ Authoritative checklist for the v0.2 Supply Chain Decision Intelligence evolutio
 - [x] M0-03 Create branch `feat/v02-supply-chain-intelligence` and this checklist
 
 ## M1 — Schema, models, migrations
-- [ ] M1-01 Migration `0006`: business context tables (customers, commitments, contracts, warehouses)
-- [ ] M1-02 Migration `0006`: event normalization fields + source connector config/status columns
-- [ ] M1-03 Migration `0006`: connector runs table
-- [ ] M1-04 Migration `0006`: evidence documents/chunks + pgvector embedding table
-- [ ] M1-05 Migration `0006`: monitoring rules, alerts, notifications
-- [ ] M1-06 Migration `0006`: ML predictions + investigation stage/heartbeat/engine columns
-- [ ] M1-07 RLS policies for new tenant tables; SQLite test harness updated
-- [ ] M1-08 Alembic upgrade/downgrade/upgrade verified on real PostgreSQL 16
+- [x] M1-01 Migration `0006`: business context tables (customers, commitments, contracts, warehouses)
+- [x] M1-02 Migration `0006`: event normalization fields + source connector config/status columns
+- [x] M1-03 Migration `0006`: connector runs table
+- [x] M1-04 Migration `0006`: evidence documents/chunks + pgvector embedding table
+- [x] M1-05 Migration `0006`: monitoring rules, alerts, notifications
+- [x] M1-06 Migration `0006`: ML predictions + investigation stage/heartbeat/engine columns
+- [x] M1-07 RLS policies for new tenant tables; SQLite test harness updated
+- [x] M1-08 Alembic upgrade/downgrade/upgrade verified on real PostgreSQL 16
 
 ## M2 — Connector & event intelligence
 - [ ] M2-01 Pure normalization/dedup/related-event domain logic

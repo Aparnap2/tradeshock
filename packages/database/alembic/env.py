@@ -9,6 +9,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from tradeshock_contracts.config import load_settings
+from tradeshock_database import lifecycle_models, supply_chain_models  # noqa: F401
 from tradeshock_database.models import Base
 
 config = context.config

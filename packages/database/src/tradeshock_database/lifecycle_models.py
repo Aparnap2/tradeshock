@@ -46,9 +46,45 @@ class EventSourceModel(Base):
     last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
     is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    connector_config: Mapped[dict[str, Any]] = mapped_column(
+        JsonPayload, nullable=False, default=dict
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class ConnectorRunModel(Base):
+    """Persisted source synchronization attempt with health counters and errors."""
+
+    __tablename__ = "connector_runs"
+    __table_args__ = (
+        Index("ix_connector_runs_tenant_source", "tenant_id", "source_id", "started_at"),
+        {"schema": "sources"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_id: Mapped[UUID] = mapped_column(
+        ForeignKey("sources.event_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="running")
+    fetched_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    accepted_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicate_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    errors_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        "errors", JsonPayload, nullable=False, default=list
+    )
+    correlation_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class EventModel(Base):
@@ -93,6 +129,13 @@ class EventModel(Base):
     duplicate_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     review_status: Mapped[str] = mapped_column(String(24), nullable=False, default="unreviewed")
     is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    normalized_title: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    source_reliability: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
+    language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    extraction_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JsonPayload, nullable=False, default=dict
+    )
+    external_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -128,10 +171,70 @@ class InvestigationModel(Base):
     trace_log: Mapped[list[dict[str, Any]]] = mapped_column(
         JsonPayload, nullable=False, default=list
     )
+    stage: Mapped[str] = mapped_column(String(40), nullable=False, default="received")
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    engine_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="MOCK_LLM")
+    failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class DocumentModel(Base):
+    """Tenant-scoped evidence document for grounded retrieval (RAG)."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "content_hash", name="uq_documents_tenant_hash"),
+        Index("ix_documents_tenant_type", "tenant_id", "doc_type"),
+        {"schema": "evidence"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    doc_type: Mapped[str] = mapped_column(String(40), nullable=False, default="internal")
+    source_ref: Mapped[str] = mapped_column(String(300), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    doc_metadata: Mapped[dict[str, Any]] = mapped_column(
+        "metadata", JsonPayload, nullable=False, default=dict
+    )
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class DocumentChunkModel(Base):
+    """Deterministic chunk of a tenant evidence document with citation hash."""
+
+    __tablename__ = "document_chunks"
+    __table_args__ = (
+        UniqueConstraint("document_id", "chunk_index", name="uq_document_chunks_doc_idx"),
+        Index("ix_document_chunks_tenant_doc", "tenant_id", "document_id"),
+        {"schema": "evidence"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    document_id: Mapped[UUID] = mapped_column(
+        ForeignKey("evidence.documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    token_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
@@ -157,6 +260,16 @@ class EvidenceItemModel(Base):
     reliability_score: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     conflicts_with_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("evidence.documents.id", ondelete="SET NULL"), nullable=True
+    )
+    chunk_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("evidence.document_chunks.id", ondelete="SET NULL"), nullable=True
+    )
+    retrieval_score: Mapped[Decimal | None] = mapped_column(Numeric(6, 4), nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unverified"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -284,6 +397,175 @@ class MLModelVersionModel(Base):
         ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True
     )
     promoted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class MonitoringRuleModel(Base):
+    """Tenant-configurable proactive monitoring rule."""
+
+    __tablename__ = "rules"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_monitoring_rules_tenant_name"),
+        CheckConstraint(
+            "rule_type IN ('exposure_threshold','critical_supplier_region_event',"
+            "'shipment_delay','inventory_below_safety','new_event_for_investigation')",
+            name="ck_monitoring_rules_type",
+        ),
+        CheckConstraint(
+            "severity IN ('low','medium','high','critical')",
+            name="ck_monitoring_rules_severity",
+        ),
+        Index("ix_monitoring_rules_tenant_enabled", "tenant_id", "enabled"),
+        {"schema": "monitoring"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    rule_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    threshold: Mapped[Decimal | None] = mapped_column(Numeric(16, 4), nullable=True)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="medium")
+    cooldown_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=3600)
+    params: Mapped[dict[str, Any]] = mapped_column(JsonPayload, nullable=False, default=dict)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_evaluated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_triggered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class MonitoringAlertModel(Base):
+    """Persisted alert generated by a monitoring rule evaluation."""
+
+    __tablename__ = "alerts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "suppression_key", name="uq_monitoring_alerts_suppression"),
+        Index("ix_monitoring_alerts_tenant_status", "tenant_id", "status"),
+        CheckConstraint(
+            "status IN ('open','acknowledged','resolved','dismissed')",
+            name="ck_monitoring_alerts_status",
+        ),
+        CheckConstraint(
+            "severity IN ('low','medium','high','critical')",
+            name="ck_monitoring_alerts_severity",
+        ),
+        {"schema": "monitoring"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_id: Mapped[UUID] = mapped_column(
+        ForeignKey("monitoring.rules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("events.events.id", ondelete="SET NULL"), nullable=True
+    )
+    investigation_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("investigations.investigations.id", ondelete="SET NULL"), nullable=True
+    )
+    dedup_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    suppression_key: Mapped[str] = mapped_column(String(220), nullable=False)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="medium")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="open")
+    triggered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    acknowledged_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True
+    )
+    acknowledged_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    alert_metadata: Mapped[dict[str, Any]] = mapped_column(
+        "metadata", JsonPayload, nullable=False, default=dict
+    )
+
+
+class MonitoringNotificationModel(Base):
+    """Extensible notification delivery record for an alert."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_monitoring_notifications_tenant_alert", "tenant_id", "alert_id"),
+        CheckConstraint(
+            "channel IN ('in_app','email')", name="ck_monitoring_notifications_channel"
+        ),
+        CheckConstraint(
+            "status IN ('queued','delivered','skipped','failed')",
+            name="ck_monitoring_notifications_status",
+        ),
+        {"schema": "monitoring"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    alert_id: Mapped[UUID] = mapped_column(
+        ForeignKey("monitoring.alerts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    channel: Mapped[str] = mapped_column(String(24), nullable=False, default="in_app")
+    recipient: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="delivered")
+    payload: Mapped[dict[str, Any]] = mapped_column(JsonPayload, nullable=False, default=dict)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MLPredictionModel(Base):
+    """Versioned prediction persisted with explicit limitations and feature lineage."""
+
+    __tablename__ = "predictions"
+    __table_args__ = (
+        Index("ix_ml_predictions_tenant_created", "tenant_id", "created_at"),
+        CheckConstraint(
+            "predicted_probability >= 0 AND predicted_probability <= 1",
+            name="ck_ml_predictions_probability",
+        ),
+        {"schema": "ml"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    model_version_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("ml.model_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    model_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    target: Mapped[str] = mapped_column(String(64), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    predicted_probability: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False)
+    risk_category: Mapped[str] = mapped_column(String(24), nullable=False)
+    features: Mapped[dict[str, Any]] = mapped_column(JsonPayload, nullable=False, default=dict)
+    feature_version: Mapped[str] = mapped_column(String(32), nullable=False, default="v1")
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False, default=14)
+    validation_scope: Mapped[str] = mapped_column(
+        String(48), nullable=False, default="synthetic_validation_only"
+    )
+    limitations: Mapped[list[str]] = mapped_column(JsonPayload, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

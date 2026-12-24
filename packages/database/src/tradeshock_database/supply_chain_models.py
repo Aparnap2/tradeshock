@@ -343,3 +343,115 @@ class RecordVersionModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class CustomerModel(Base):
+    """Tenant customer account used for downstream commitment exposure."""
+
+    __tablename__ = "customers"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "normalized_name", name="uq_customers_tenant_norm_name"),
+        {"schema": "business"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    normalized_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class CustomerCommitmentModel(Base):
+    """Contracted future customer delivery obligation for a SKU."""
+
+    __tablename__ = "customer_commitments"
+    __table_args__ = (
+        Index("ix_customer_commitments_tenant_sku", "tenant_id", "sku_id"),
+        CheckConstraint(
+            "status IN ('open', 'fulfilled', 'cancelled')",
+            name="ck_customer_commitments_status",
+        ),
+        CheckConstraint(
+            "quantity IS NULL OR quantity > 0", name="ck_customer_commitments_qty"
+        ),
+        {"schema": "business"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    customer_id: Mapped[UUID] = mapped_column(
+        ForeignKey("business.customers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    sku_id: Mapped[UUID] = mapped_column(
+        ForeignKey("business.skus.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    contracted_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 4), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="open")
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class SupplierContractModel(Base):
+    """Commercial supplier agreement metadata for context and coverage checks."""
+
+    __tablename__ = "supplier_contracts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "contract_ref", name="uq_supplier_contracts_ref"),
+        CheckConstraint(
+            "status IN ('active', 'expired', 'pending')", name="ck_supplier_contracts_status"
+        ),
+        {"schema": "business"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supplier_id: Mapped[UUID] = mapped_column(
+        ForeignKey("business.suppliers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    contract_ref: Mapped[str] = mapped_column(String(80), nullable=False)
+    annual_value: Mapped[Decimal | None] = mapped_column(Numeric(16, 4), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    lead_time_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    incoterm: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class WarehouseModel(Base):
+    """Tenant warehouse / distribution centre reference."""
+
+    __tablename__ = "warehouses"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code", name="uq_warehouses_tenant_code"),
+        {"schema": "business"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    code: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
