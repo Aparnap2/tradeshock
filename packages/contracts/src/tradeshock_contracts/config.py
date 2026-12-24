@@ -67,6 +67,8 @@ class AppSettings(BaseSettings):
     llm_timeout_seconds: float = Field(default=15.0, gt=0.0, le=120.0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     llm_max_tokens: int = Field(default=1024, ge=1, le=32768)
+    agent_live_llm_enabled: bool = False
+    monitoring_email_enabled: bool = False
 
     embedding_base_url: str | None = None
     embedding_api_key: SecretStr | None = None

@@ -377,9 +377,7 @@ class CustomerCommitmentModel(Base):
             "status IN ('open', 'fulfilled', 'cancelled')",
             name="ck_customer_commitments_status",
         ),
-        CheckConstraint(
-            "quantity IS NULL OR quantity > 0", name="ck_customer_commitments_qty"
-        ),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="ck_customer_commitments_qty"),
         {"schema": "business"},
     )
 

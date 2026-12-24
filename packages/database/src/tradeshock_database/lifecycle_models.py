@@ -489,9 +489,7 @@ class MonitoringAlertModel(Base):
     acknowledged_by_user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True
     )
-    acknowledged_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     alert_metadata: Mapped[dict[str, Any]] = mapped_column(
         "metadata", JsonPayload, nullable=False, default=dict

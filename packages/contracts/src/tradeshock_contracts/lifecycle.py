@@ -14,10 +14,11 @@ from tradeshock_contracts.api import StrictModel
 
 class EventSourceCreateRequest(StrictModel):
     name: str = Field(min_length=1, max_length=120)
-    source_type: Literal["http_json", "rss", "manual", "synthetic"] = "manual"
+    source_type: Literal["http_json", "rss", "gdelt", "manual", "synthetic"] = "manual"
     endpoint_url: str | None = None
     reliability_score: Decimal = Field(default=Decimal("0.70"), ge=Decimal("0"), le=Decimal("1"))
     license_note: str = Field(default="synthetic", max_length=200)
+    connector_config: dict[str, Any] = Field(default_factory=dict)
     is_synthetic: bool = False
 
 
@@ -31,6 +32,9 @@ class EventSourceResponse(StrictModel):
     status: str
     is_synthetic: bool
     last_polled_at: datetime | None
+    connector_config: dict[str, Any] = Field(default_factory=dict)
+    last_error: str | None = None
+    consecutive_failures: int = 0
 
 
 class EventIngestRequest(StrictModel):
@@ -68,6 +72,11 @@ class EventResponse(StrictModel):
     retrieved_at: datetime
     is_synthetic: bool
     deduplicated: bool = False
+    normalized_title: str = ""
+    language: str = "en"
+    source_reliability: Decimal | None = None
+    source_id: UUID | None = None
+    source_url: str | None = None
 
 
 class ExposureMatchResponse(StrictModel):
@@ -103,6 +112,11 @@ class InvestigationCreateRequest(StrictModel):
     include_conflict_demo: bool = False
 
 
+class InvestigationReassessRequest(StrictModel):
+    reason: str = Field(default="manual_reassessment", max_length=300)
+    disruption_days: int | None = Field(default=None, ge=1, le=365)
+
+
 class EvidenceResponse(StrictModel):
     id: UUID
     source_type: str
@@ -128,6 +142,12 @@ class InvestigationResponse(StrictModel):
     trace_log: list[dict[str, Any]]
     evidence: list[EvidenceResponse] = Field(default_factory=list)
     created_at: datetime
+    stage: str = "received"
+    engine_mode: str = "MOCK_LLM"
+    heartbeat_at: datetime | None = None
+    failure_reason: str | None = None
+    stages_completed: list[str] = Field(default_factory=list)
+    resumed_from_checkpoint: bool = False
 
 
 class ScenarioCreateRequest(StrictModel):

@@ -174,9 +174,7 @@ def upgrade() -> None:
             "status IN ('open', 'fulfilled', 'cancelled')",
             name="ck_customer_commitments_status",
         ),
-        sa.CheckConstraint(
-            "quantity IS NULL OR quantity > 0", name="ck_customer_commitments_qty"
-        ),
+        sa.CheckConstraint("quantity IS NULL OR quantity > 0", name="ck_customer_commitments_qty"),
         schema="business",
     )
     op.create_index(
@@ -304,9 +302,7 @@ def upgrade() -> None:
         )
         """
     )
-    op.execute(
-        "CREATE INDEX ix_chunk_embeddings_tenant ON evidence.chunk_embeddings (tenant_id)"
-    )
+    op.execute("CREATE INDEX ix_chunk_embeddings_tenant ON evidence.chunk_embeddings (tenant_id)")
     op.execute(
         "CREATE INDEX ix_chunk_embeddings_hnsw ON evidence.chunk_embeddings "
         "USING hnsw (embedding vector_cosine_ops)"
@@ -528,10 +524,14 @@ def upgrade() -> None:
     # --- Column additions ---
     op.add_column(
         "event_sources",
-        sa.Column("connector_config", _JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
+        sa.Column(
+            "connector_config", _JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")
+        ),
         schema="sources",
     )
-    op.add_column("event_sources", sa.Column("last_error", sa.Text(), nullable=True), schema="sources")
+    op.add_column(
+        "event_sources", sa.Column("last_error", sa.Text(), nullable=True), schema="sources"
+    )
     op.add_column(
         "event_sources",
         sa.Column("consecutive_failures", sa.Integer(), nullable=False, server_default="0"),
@@ -558,7 +558,9 @@ def upgrade() -> None:
         ),
         schema="events",
     )
-    op.add_column("events", sa.Column("external_id", sa.String(200), nullable=True), schema="events")
+    op.add_column(
+        "events", sa.Column("external_id", sa.String(200), nullable=True), schema="events"
+    )
     op.create_index(
         "ix_events_tenant_source", "events", ["tenant_id", "source_id"], schema="events"
     )
@@ -579,7 +581,9 @@ def upgrade() -> None:
         schema="investigations",
     )
     op.add_column(
-        "investigations", sa.Column("failure_reason", sa.Text(), nullable=True), schema="investigations"
+        "investigations",
+        sa.Column("failure_reason", sa.Text(), nullable=True),
+        schema="investigations",
     )
 
     op.add_column(

@@ -29,7 +29,12 @@ from tradeshock_api.observability import (
     get_tracer,
     tenant_id_var,
 )
+from tradeshock_api.routes_connectors import router as connectors_router
+from tradeshock_api.routes_context import router as context_router
 from tradeshock_api.routes_lifecycle import router as lifecycle_router
+from tradeshock_api.routes_ml import router as ml_router
+from tradeshock_api.routes_monitoring import router as monitoring_router
+from tradeshock_api.routes_reports import router as reports_router
 from tradeshock_api.routes_supply_chain import router as supply_chain_router
 from tradeshock_contracts.api import (
     AuthSessionResponse,
@@ -55,6 +60,7 @@ from tradeshock_domain.errors import (
     ConflictError,
     DomainError,
     NotFoundError,
+    ValidationError,
 )
 
 logger = get_logger("tradeshock.api")
@@ -251,6 +257,10 @@ def _register_error_handlers(app: FastAPI) -> None:
     async def handle_conflict(_req: Request, exc: ConflictError) -> JSONResponse:
         return _error_response(status.HTTP_409_CONFLICT, exc)
 
+    @app.exception_handler(ValidationError)
+    async def handle_validation(_req: Request, exc: ValidationError) -> JSONResponse:
+        return _error_response(status.HTTP_400_BAD_REQUEST, exc)
+
     @app.exception_handler(Exception)
     async def handle_unhandled(_req: Request, _exc: Exception) -> JSONResponse:
         logger.error("unhandled_exception")
@@ -389,6 +399,11 @@ def create_app(
     _register_error_handlers(application)
     application.include_router(_build_api_router())
     application.include_router(supply_chain_router)
+    application.include_router(context_router)
+    application.include_router(connectors_router)
+    application.include_router(monitoring_router)
+    application.include_router(ml_router)
+    application.include_router(reports_router)
     application.include_router(lifecycle_router)
     return application
 
