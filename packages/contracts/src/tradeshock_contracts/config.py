@@ -70,6 +70,11 @@ class AppSettings(BaseSettings):
     llm_max_tokens: int = Field(default=1024, ge=1, le=32768)
     agent_live_llm_enabled: bool = False
     monitoring_email_enabled: bool = False
+    action_dispatch_enabled: bool = False
+    action_receiver_base_url: str | None = None
+    action_receiver_token: SecretStr | None = None
+    action_dispatch_timeout_seconds: float = Field(default=10.0, gt=0.0, le=60.0)
+    action_dispatch_max_retries: int = Field(default=3, ge=0, le=5)
 
     embedding_backend: Literal["hash", "local", "provider"] = "local"
     embedding_base_url: str | None = None
@@ -105,7 +110,12 @@ class AppSettings(BaseSettings):
             raise ValueError(f"Unsupported LOG_LEVEL: {value!r}")
         return upper
 
-    @field_validator("llm_base_url", "embedding_base_url", "otel_exporter_otlp_endpoint")
+    @field_validator(
+        "llm_base_url",
+        "embedding_base_url",
+        "otel_exporter_otlp_endpoint",
+        "action_receiver_base_url",
+    )
     @classmethod
     def normalize_optional_url(cls, value: str | None) -> str | None:
         """Convert blank strings to None and enforce http(s) scheme when set."""

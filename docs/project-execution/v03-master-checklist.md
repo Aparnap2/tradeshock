@@ -55,12 +55,12 @@ real and exercised.
 - [x] Record real usage evidence
 
 ## M6 Governed action dispatch + verification
-- [ ] Action dispatch outbox model with idempotency key, leases, receipts
-- [ ] HTTP adapter with retries, fixed configured receiver URL, payload-hash checks
-- [ ] Read-back verification; dry-run path preserved; approval binding preserved
-- [ ] Controlled receiver module (persistent SQLite, idempotent POST, read-back GET)
-- [ ] Recovery path for stale pending/sent dispatches
-- [ ] Unit + PG + concurrency tests
+- [x] Action dispatch outbox model with idempotency key, leases, receipts
+- [x] HTTP adapter with retries, fixed configured receiver URL, payload-hash checks
+- [x] Read-back verification; dry-run path preserved; approval binding preserved
+- [x] Controlled receiver module (persistent SQLite, idempotent POST, read-back GET)
+- [x] Recovery path for stale pending/sent dispatches
+- [x] Unit + PG + concurrency tests
 
 ## M7 Hardening
 - [ ] RLS verification for new tables under non-owner role

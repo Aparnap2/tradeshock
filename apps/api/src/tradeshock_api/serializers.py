@@ -73,6 +73,10 @@ def source_to_response(m: EventSourceModel) -> EventSourceResponse:
         connector_config=dict(m.connector_config),
         last_error=m.last_error,
         consecutive_failures=m.consecutive_failures,
+        poll_interval_seconds=m.poll_interval_seconds,
+        next_poll_at=m.next_poll_at,
+        poll_lease_owner=m.poll_lease_owner,
+        poll_lease_expires_at=m.poll_lease_expires_at,
     )
 
 

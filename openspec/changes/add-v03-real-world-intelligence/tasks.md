@@ -28,9 +28,9 @@
 - [x] One bounded real provider call recorded with usage
 
 ## M6 Governed action dispatch & verification
-- [ ] Dispatch outbox + HTTP adapter + read-back verification + recovery
-- [ ] Controlled receiver with persistent idempotent store
-- [ ] Unit + PG + concurrent execution tests
+- [x] Dispatch outbox + HTTP adapter + read-back verification + recovery
+- [x] Controlled receiver with persistent idempotent store
+- [x] Unit + PG + concurrent execution tests
 
 ## M7 Hardening
 - [ ] RLS verification for new tables (non-owner role)

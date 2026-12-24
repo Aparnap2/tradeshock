@@ -20,6 +20,7 @@ from sqlalchemy import and_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tradeshock_api.services_connectors import sync_source_now
+from tradeshock_api.services_dispatch import recover_stale_dispatches
 from tradeshock_contracts.config import AppSettings, load_settings
 from tradeshock_database.lifecycle_models import ConnectorRunModel, EventSourceModel
 from tradeshock_database.repositories import AuditRepository
@@ -49,11 +50,13 @@ class PollCycleSummary:
     claimed_count: int
     succeeded_count: int
     failed_count: int
+    recovered_dispatch_ids: list[str] = ()  # type: ignore[assignment]
 
     def as_dict(self) -> dict[str, object]:
         return {
             "worker_id": self.worker_id,
             "recovered_run_ids": self.recovered_run_ids,
+            "recovered_dispatch_ids": list(self.recovered_dispatch_ids),
             "claimed_count": self.claimed_count,
             "succeeded_count": self.succeeded_count,
             "failed_count": self.failed_count,
@@ -233,6 +236,12 @@ async def run_poll_cycle(
     try:
         async with handle.session_factory() as session:
             recovered_ids = await recover_stale_runs(session, now=now)
+        recovered_dispatch_ids: list[UUID] = []
+        if settings.action_dispatch_enabled and settings.action_receiver_base_url:
+            async with handle.session_factory() as session:
+                recovered_dispatch_ids = await recover_stale_dispatches(
+                    session, settings, now=now, worker_id=active_worker_id
+                )
         async with handle.session_factory() as session:
             claimed = await claim_due_sources(
                 session,
@@ -296,6 +305,7 @@ async def run_poll_cycle(
             claimed_count=len(claimed),
             succeeded_count=succeeded,
             failed_count=failed,
+            recovered_dispatch_ids=[str(did) for did in recovered_dispatch_ids],
         )
     finally:
         await handle.dispose()

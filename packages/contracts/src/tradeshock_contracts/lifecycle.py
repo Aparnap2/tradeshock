@@ -20,6 +20,7 @@ class EventSourceCreateRequest(StrictModel):
     license_note: str = Field(default="synthetic", max_length=200)
     connector_config: dict[str, Any] = Field(default_factory=dict)
     is_synthetic: bool = False
+    poll_interval_seconds: int | None = Field(default=None, ge=10, le=86400)
 
 
 class EventSourceResponse(StrictModel):
@@ -35,6 +36,10 @@ class EventSourceResponse(StrictModel):
     connector_config: dict[str, Any] = Field(default_factory=dict)
     last_error: str | None = None
     consecutive_failures: int = 0
+    poll_interval_seconds: int | None = None
+    next_poll_at: datetime | None = None
+    poll_lease_owner: str | None = None
+    poll_lease_expires_at: datetime | None = None
 
 
 class EventIngestRequest(StrictModel):
@@ -230,6 +235,22 @@ class ActionExecuteRequest(StrictModel):
     dry_run: bool = True
 
 
+class ActionDispatchResponse(StrictModel):
+    id: UUID
+    action_id: UUID
+    idempotency_key: str
+    target_url: str
+    payload_hash: str
+    status: str
+    attempts: int
+    last_status_code: int | None
+    receipt_id: str | None
+    response_json: dict[str, Any]
+    last_error: str | None
+    dispatched_at: datetime | None
+    verified_at: datetime | None
+
+
 class ActionResponse(StrictModel):
     id: UUID
     recommendation_id: UUID | None
@@ -248,6 +269,7 @@ class ActionResponse(StrictModel):
     attempts: int
     last_error: str | None
     created_at: datetime
+    dispatch: ActionDispatchResponse | None = None
 
 
 class MLModelVersionResponse(StrictModel):

@@ -33,6 +33,7 @@ from tradeshock_api.deps import (
 )
 from tradeshock_api.observability import get_logger
 from tradeshock_api.serializers import event_to_response, source_to_response
+from tradeshock_api.services_dispatch import dispatch_approved_action
 from tradeshock_api.services_events import store_event_observation
 from tradeshock_api.services_exposure import collect_sku_inputs, compute_exposure
 from tradeshock_api.services_monitoring import evaluate_monitoring
@@ -42,6 +43,7 @@ from tradeshock_contracts.config import AppSettings
 from tradeshock_contracts.lifecycle import (
     ActionApproveRequest,
     ActionCreateRequest,
+    ActionDispatchResponse,
     ActionExecuteRequest,
     ActionResponse,
     AuditEventResponse,
@@ -63,6 +65,7 @@ from tradeshock_contracts.lifecycle import (
     UsageRecordResponse,
 )
 from tradeshock_database.lifecycle_models import (
+    ActionDispatchModel,
     ActionRequestModel,
     EventModel,
     EventSourceModel,
@@ -173,7 +176,27 @@ def _investigation_response(
     )
 
 
-def _to_action_resp(m: ActionRequestModel) -> ActionResponse:
+def _to_dispatch_resp(d: ActionDispatchModel) -> ActionDispatchResponse:
+    return ActionDispatchResponse(
+        id=d.id,
+        action_id=d.action_id,
+        idempotency_key=d.idempotency_key,
+        target_url=d.target_url,
+        payload_hash=d.payload_hash,
+        status=d.status,
+        attempts=d.attempts,
+        last_status_code=d.last_status_code,
+        receipt_id=d.receipt_id,
+        response_json=dict(d.response_json),
+        last_error=d.last_error,
+        dispatched_at=d.dispatched_at,
+        verified_at=d.verified_at,
+    )
+
+
+def _to_action_resp(
+    m: ActionRequestModel, *, dispatch: ActionDispatchModel | None = None
+) -> ActionResponse:
     return ActionResponse(
         id=m.id,
         recommendation_id=m.recommendation_id,
@@ -192,6 +215,7 @@ def _to_action_resp(m: ActionRequestModel) -> ActionResponse:
         attempts=m.attempts,
         last_error=m.last_error,
         created_at=m.created_at,
+        dispatch=_to_dispatch_resp(dispatch) if dispatch is not None else None,
     )
 
 
@@ -217,6 +241,7 @@ async def create_source(
         license_note=body.license_note,
         connector_config=dict(body.connector_config),
         is_synthetic=body.is_synthetic,
+        poll_interval_seconds=body.poll_interval_seconds,
     )
     session.add(src)
     await session.commit()
@@ -1403,7 +1428,23 @@ async def list_actions(
         .scalars()
         .all()
     )
-    return [_to_action_resp(r) for r in rows]
+    if not rows:
+        return []
+    action_ids = [r.id for r in rows]
+    dispatches = (
+        (
+            await session.execute(
+                select(ActionDispatchModel).where(
+                    ActionDispatchModel.tenant_id == ctx.tenant_id,
+                    ActionDispatchModel.action_id.in_(action_ids),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    dispatch_by_action = {d.action_id: d for d in dispatches}
+    return [_to_action_resp(r, dispatch=dispatch_by_action.get(r.id)) for r in rows]
 
 
 @router.post("/approvals/{action_id}", response_model=ActionResponse)
@@ -1453,6 +1494,7 @@ async def execute_action(
     action_id: UUID,
     body: ActionExecuteRequest,
     ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
+    settings: Annotated[AppSettings, Depends(get_settings)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> ActionResponse:
     action = (
@@ -1468,7 +1510,15 @@ async def execute_action(
     if action is None:
         raise NotFoundError("Action request not found.")
     if action.execution_status == "executed":
-        return _to_action_resp(action)
+        existing_dispatch = (
+            await session.execute(
+                select(ActionDispatchModel).where(
+                    ActionDispatchModel.tenant_id == ctx.tenant_id,
+                    ActionDispatchModel.action_id == action.id,
+                )
+            )
+        ).scalar_one_or_none()
+        return _to_action_resp(action, dispatch=existing_dispatch)
 
     effective_payload = body.payload if body.payload is not None else action.payload
     verify_approval_binding(
@@ -1477,10 +1527,22 @@ async def execute_action(
         current_payload=effective_payload,
         expires_at=action.approval_expires_at or datetime.now(UTC),
     )
+
+    if not body.dry_run:
+        dispatch = await dispatch_approved_action(
+            session,
+            settings,
+            action,
+            effective_payload=effective_payload,
+            correlation_id=ctx.correlation_id,
+            actor_user_id=ctx.user_id,
+        )
+        return _to_action_resp(action, dispatch=dispatch)
+
     action.attempts += 1
-    action.dry_run = body.dry_run
+    action.dry_run = True
     action.execution_status = "executed"
-    mode = "dry_run_sandbox" if body.dry_run else "controlled_mock_dispatch"
+    mode = "dry_run_sandbox"
     action.execution_result = {
         "mode": mode,
         "action_type": action.action_type,
@@ -1493,7 +1555,7 @@ async def execute_action(
     action.verification_evidence = {
         "verified_at": datetime.now(UTC).isoformat(),
         "hash_match": verified,
-        "external_side_effect": not body.dry_run,
+        "external_side_effect": False,
     }
     await AuditRepository(session).record(
         event_type="action.executed_and_verified",
