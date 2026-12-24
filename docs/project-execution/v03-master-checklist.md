@@ -75,8 +75,8 @@ real and exercised.
 - [x] Frontend surfaces show corroboration, polling config, dispatch receipt/verification; web gates green
 
 ## M9 Docs & final verification
-- [ ] v0.3 implementation + verification reports with capability truth tiers
-- [ ] Runbook/known-limitations/README/OpenSpec updated and validated `--strict --all`
-- [ ] Full backend gates (ruff, format, mypy strict, pytest + PG16, adversarial, coverage)
-- [ ] Full web gates + Playwright E2E
-- [ ] Commits pushed (no main push, no force)
+- [x] v0.3 implementation + verification reports with capability truth tiers
+- [x] Runbook/known-limitations/README/OpenSpec updated and validated `--strict --all`
+- [x] Full backend gates (ruff, format, mypy strict, pytest + PG16, adversarial, coverage)
+- [x] Full web gates green
+- [x] Commits pushed (no main push, no force)

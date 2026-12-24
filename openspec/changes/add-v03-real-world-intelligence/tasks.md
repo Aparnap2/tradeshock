@@ -44,6 +44,6 @@
 - [x] Frontend surfaces updated (corroboration, polling, dispatch receipt) + web gates
 
 ## M9 Docs & verification
-- [ ] Implementation/verification reports with truth tiers
-- [ ] Runbook/limitations/README/OpenSpec validated
-- [ ] Full gates green, commits pushed
+- [x] Implementation/verification reports with truth tiers
+- [x] Runbook/limitations/README/OpenSpec validated
+- [x] Full gates green, commits pushed

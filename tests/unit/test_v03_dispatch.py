@@ -208,9 +208,12 @@ async def test_stale_dispatch_recovery_verifies_without_duplicate(tmp_path: Path
             await session.commit()
             stale_id = stale.id
 
-        async with AsyncClient(
-            transport=ASGITransport(app=receiver_app), base_url="http://receiver.test"
-        ) as client, db.session_factory() as session:
+        async with (
+            AsyncClient(
+                transport=ASGITransport(app=receiver_app), base_url="http://receiver.test"
+            ) as client,
+            db.session_factory() as session,
+        ):
             recovered = await recover_stale_dispatches(
                 session,
                 _dispatch_settings(),
