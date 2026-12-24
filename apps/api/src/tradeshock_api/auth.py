@@ -46,6 +46,8 @@ class LocalAuthProvider:
             memory_cost=settings.argon2_memory_cost_kib,
             parallelism=settings.argon2_parallelism,
         )
+        # Precomputed dummy hash prevents timing enumeration on unknown emails.
+        self._dummy_hash = self._hasher.hash("tradeshock-dummy-timing-guard-password")
 
     def hash_password(self, password: str) -> str:
         """Hash a plaintext password using Argon2id."""
@@ -183,16 +185,24 @@ class LocalAuthProvider:
         user = (await self._session.execute(stmt)).scalar_one_or_none()
         audit = AuditRepository(self._session)
 
-        if (
-            user is None
-            or not user.is_active
-            or not self.verify_password(user.password_hash, password)
-        ):
+        if user is None:
+            self.verify_password(self._dummy_hash, password)
             await audit.record(
                 event_type="auth.login",
                 outcome="failure",
                 correlation_id=correlation_id,
-                actor_user_id=user.id if user is not None else None,
+                actor_user_id=None,
+                metadata={"reason": "invalid_credentials"},
+            )
+            await self._session.commit()
+            raise AuthenticationError("Invalid email or password.")
+
+        if not user.is_active or not self.verify_password(user.password_hash, password):
+            await audit.record(
+                event_type="auth.login",
+                outcome="failure",
+                correlation_id=correlation_id,
+                actor_user_id=user.id,
                 metadata={"reason": "invalid_credentials"},
             )
             await self._session.commit()
@@ -272,6 +282,7 @@ class LocalAuthProvider:
             role=Role(membership.role),
             session_id=sess.id,
             correlation_id=correlation_id,
+            display_name=user.display_name,
         )
 
     async def resolve_access_token(
@@ -321,6 +332,7 @@ class LocalAuthProvider:
             role=Role(membership.role),
             session_id=sess.id,
             correlation_id=correlation_id,
+            display_name=user.display_name,
         )
 
     async def revoke_session(

@@ -212,3 +212,120 @@ async def test_embedding_provider_parses_vectors() -> None:
         )
         vecs = await provider.embed(texts=["supplier outage"], correlation_id="corr-emb")
     assert vecs == [[0.1, 0.2, 0.3]]
+
+
+async def test_fallback_provider_uses_groq_after_primary_failure() -> None:
+    from tradeshock_agent_runtime import FallbackLLMProvider
+
+    seen_payloads: list[dict[str, object]] = []
+
+    def primary_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"error": {"message": "rate_limited"}})
+
+    def groq_handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        seen_payloads.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": '{"summary":"Port delay","severity":"high"}',
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 9},
+            },
+        )
+
+    async with (
+        httpx.AsyncClient(transport=httpx.MockTransport(primary_handler)) as c1,
+        httpx.AsyncClient(transport=httpx.MockTransport(groq_handler)) as c2,
+    ):
+        primary = OpenAICompatibleLLMProvider(
+            ProviderConfig(
+                base_url="https://openrouter.ai/api",
+                model="liquid/lfm-3-1.7b:free",
+                provider_name="openrouter",
+                max_retries=0,
+            ),
+            client=c1,
+        )
+        groq = OpenAICompatibleLLMProvider(
+            ProviderConfig(
+                base_url="https://api.groq.com/openai",
+                model="openai/gpt-oss-120b",
+                provider_name="groq",
+                max_retries=0,
+                use_max_completion_tokens=True,
+                reasoning_effort="low",
+            ),
+            client=c2,
+        )
+        chain = FallbackLLMProvider([primary, groq])
+        res = await chain.complete_structured(
+            system_prompt="s",
+            user_prompt="u",
+            response_model=DisruptionSummary,
+            correlation_id="corr-fb",
+        )
+
+    assert res.provider == "groq"
+    assert res.model == "openai/gpt-oss-120b"
+    assert res.data.severity == "high"
+    assert "max_completion_tokens" in seen_payloads[0]
+    assert "max_tokens" not in seen_payloads[0]
+    assert seen_payloads[0]["reasoning_effort"] == "low"
+
+
+async def test_fallback_provider_propagates_budget_exceeded() -> None:
+    from tradeshock_agent_runtime import FallbackLLMProvider
+
+    called_secondary = False
+
+    def secondary_handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal called_secondary
+        called_secondary = True
+        return httpx.Response(200, json={})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(secondary_handler)) as client:
+        primary = OpenAICompatibleLLMProvider(
+            ProviderConfig(base_url="http://p1.local", model="m1", max_retries=0),
+            client=client,
+        )
+        secondary = OpenAICompatibleLLMProvider(
+            ProviderConfig(base_url="http://p2.local", model="m2", max_retries=0),
+            client=client,
+        )
+        chain = FallbackLLMProvider([primary, secondary])
+        with pytest.raises(BudgetExceededError):
+            await chain.complete_structured(
+                system_prompt="x" * 200,
+                user_prompt="y" * 200,
+                response_model=DisruptionSummary,
+                correlation_id="corr-budget-fb",
+                token_budget=10,
+            )
+    assert called_secondary is False
+
+
+async def test_build_llm_provider_from_settings_builds_openrouter_groq_chain() -> None:
+    from pydantic import SecretStr
+
+    from tradeshock_agent_runtime import FallbackLLMProvider, build_llm_provider_from_settings
+    from tradeshock_contracts.config import AppSettings
+
+    cfg = AppSettings(
+        _env_file=None,  # type: ignore[call-arg]
+        openrouter_api_key=SecretStr("or-test-key"),
+        model_name="liquid/lfm-3-1.7b:free",
+        groq_api_key=SecretStr("groq-test-key"),
+    )
+    provider = build_llm_provider_from_settings(cfg)
+    assert isinstance(provider, FallbackLLMProvider)
+    assert cfg.llm_base_url == "https://openrouter.ai/api"
+    assert cfg.groq_base_url == "https://api.groq.com/openai"
+    assert cfg.groq_fallback_model == "qwen/qwen3.8-27b"
+    assert cfg.groq_secondary_fallback_model == "openai/gpt-oss-120b"

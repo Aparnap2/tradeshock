@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -147,12 +148,15 @@ def _synthesize(state: InvestigationGraphState) -> dict[str, Any]:
     }
 
 
-def build_investigation_graph() -> CompiledStateGraph[Any, Any, Any, Any]:
-    """Compile the bounded Phase 4 investigation graph with in-memory checkpointer."""
+def build_investigation_graph(
+    *,
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """Compile the bounded Phase 4 investigation graph with durable or in-memory checkpointer."""
     builder: StateGraph[Any] = StateGraph(InvestigationGraphState)
     builder.add_node("precheck", _precheck)
     builder.add_node("synthesize", _synthesize)
     builder.add_edge(START, "precheck")
     builder.add_conditional_edges("precheck", _route_precheck)
     builder.add_edge("synthesize", "__end__")
-    return builder.compile(checkpointer=InMemorySaver())
+    return builder.compile(checkpointer=checkpointer or InMemorySaver())

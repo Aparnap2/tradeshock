@@ -7,7 +7,7 @@ describe("WorkspaceShell", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders unavailable state honestly when backend is unreachable", async () => {
+  it("renders unavailable state honestly on sign-in screen when backend is unreachable", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Connection refused"));
 
     render(<WorkspaceShell />);
@@ -16,11 +16,12 @@ describe("WorkspaceShell", () => {
       expect(screen.getByText("Unavailable")).toBeInTheDocument();
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Connection refused");
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Sign in" }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: "Create tenant" })).toBeInTheDocument();
   });
 
-  it("renders live readiness and authenticated tenant context", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+  it("renders enterprise Command Center with live persisted empty states", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.endsWith("/api/v1/health/ready")) {
         return new Response(
@@ -28,7 +29,7 @@ describe("WorkspaceShell", () => {
             status: "ok",
             service: "tradeshock-api",
             environment: "test",
-            components: [{ name: "database", status: "healthy", latency_ms: 2.4 }],
+            components: [{ name: "database", status: "healthy", latency_ms: 2.1 }],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
@@ -55,12 +56,14 @@ describe("WorkspaceShell", () => {
     render(<WorkspaceShell />);
 
     await waitFor(() => {
-      expect(screen.getByText("Ready")).toBeInTheDocument();
       expect(screen.getByText("Acme Imports")).toBeInTheDocument();
+      expect(screen.getByText("No supply-chain data or signals yet")).toBeInTheDocument();
     });
-    expect(screen.getByText("ops@acme.example")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Seed synthetic dataset" })).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(10);
+    expect(screen.getByRole("button", { name: "Intelligence Feed" })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Decisions & Approvals" }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: "Agent Operations" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Seed synthetic supply chain" })).toBeInTheDocument();
   });
 });

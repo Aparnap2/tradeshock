@@ -58,6 +58,12 @@ class AppSettings(BaseSettings):
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
     llm_model: str | None = None
+    openrouter_api_key: SecretStr | None = None
+    model_name: str | None = None
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str = "https://api.groq.com/openai"
+    groq_fallback_model: str | None = None
+    groq_secondary_fallback_model: str | None = None
     llm_timeout_seconds: float = Field(default=15.0, gt=0.0, le=120.0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     llm_max_tokens: int = Field(default=1024, ge=1, le=32768)
@@ -104,7 +110,12 @@ class AppSettings(BaseSettings):
             raise ValueError("Optional URL settings must start with http:// or https://.")
         return cleaned.rstrip("/")
 
-    @field_validator("llm_model", "embedding_model")
+    @field_validator(
+        "llm_model",
+        "embedding_model",
+        "groq_fallback_model",
+        "groq_secondary_fallback_model",
+    )
     @classmethod
     def normalize_optional_model(cls, value: str | None) -> str | None:
         """Convert empty model strings to None."""
@@ -112,9 +123,18 @@ class AppSettings(BaseSettings):
             return None
         return value.strip()
 
+    @field_validator("groq_base_url")
+    @classmethod
+    def validate_groq_base_url(cls, value: str) -> str:
+        """Ensure GROQ_BASE_URL uses http(s) and has no trailing slash."""
+        cleaned = value.strip()
+        if not cleaned.startswith(("http://", "https://")):
+            raise ValueError("GROQ_BASE_URL must start with http:// or https://.")
+        return cleaned.rstrip("/")
+
     @model_validator(mode="after")
     def validate_production_guards(self) -> AppSettings:
-        """Enforce strong secret and cookie hygiene in production."""
+        """Enforce strong secret and cookie hygiene in production and resolve aliases."""
         secret_value = self.session_secret.get_secret_value()
         if len(secret_value) < 32:
             raise ValueError("SESSION_SECRET must be at least 32 characters long.")
@@ -123,6 +143,16 @@ class AppSettings(BaseSettings):
                 raise ValueError("SESSION_SECRET must be replaced with a random production secret.")
             if not self.session_cookie_secure:
                 raise ValueError("SESSION_COOKIE_SECURE must be true in production.")
+        if self.llm_api_key is None and self.openrouter_api_key is not None:
+            object.__setattr__(self, "llm_api_key", self.openrouter_api_key)
+            if self.llm_base_url is None:
+                object.__setattr__(self, "llm_base_url", "https://openrouter.ai/api")
+        if self.llm_model is None and self.model_name and self.model_name.strip():
+            object.__setattr__(self, "llm_model", self.model_name.strip())
+        if self.groq_api_key is not None and self.groq_fallback_model is None:
+            object.__setattr__(self, "groq_fallback_model", "qwen/qwen3.8-27b")
+        if self.groq_api_key is not None and self.groq_secondary_fallback_model is None:
+            object.__setattr__(self, "groq_secondary_fallback_model", "openai/gpt-oss-120b")
         return self
 
     @property

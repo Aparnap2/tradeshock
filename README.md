@@ -36,13 +36,23 @@ An open-source, self-hostable, event-driven B2B decision intelligence platform t
 
 ## Screenshots
 
+*Dark-theme **Control Tower** workspace redesigned around `Signal → Context → Investigation → Impact → Decision → Execution → Verification`.*
+
 | 1. Live Readiness & Tenant Sign-In | 2. Command Center (Persisted Counts) |
 | --- | --- |
 | ![Sign-in and live API readiness](docs/assets/01-signin-and-readiness.png) | ![Command Center seeded with synthetic suppliers and disruption event](docs/assets/02-command-center-seeded.png) |
 
-| 3. Grounded Investigation & Conflict Preservation | 4. Correlation-ID Audit Trail |
+| 3. Investigation Workspace & Conflict Preservation | 4. Deterministic Scenario Intelligence |
 | --- | --- |
-| ![LangGraph investigation with preserved evidence conflicts](docs/assets/03-investigation-evidence.png) | ![Audit trail showing event ingestion and workflow actions](docs/assets/04-audit-trail.png) |
+| ![LangGraph investigation with preserved evidence conflicts](docs/assets/03-investigation-evidence.png) | ![Best/base/worst deterministic Decimal scenario comparison](docs/assets/04-scenarios.png) |
+
+| 5. Decisions, Payload-Bound Approvals & Dry-Run Verification | 6. Agent Operations & Scoped ML Registry |
+| --- | --- |
+| ![Decisions and approvals with SHA-256 payload hash](docs/assets/04-decisions-approvals.png) | ![Agent Operations telemetry and synthetic ML registry](docs/assets/07-agent-operations.png) |
+
+| 7. Correlation-ID Audit & Governance Explorer | 8. Responsive Mobile View (`390×844`) |
+| --- | --- |
+| ![Audit trail showing event ingestion and workflow actions](docs/assets/04-audit-trail.png) | ![Responsive mobile Command Center layout](docs/assets/05-mobile-command-center.png) |
 
 ---
 

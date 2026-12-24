@@ -41,6 +41,7 @@ def test_config_production_requires_secure_cookie_and_non_default_secret() -> No
 
 def test_config_normalizes_optional_urls_and_models() -> None:
     cfg = AppSettings(
+        _env_file=None,  # type: ignore[call-arg]
         llm_base_url="  ",
         llm_model="",
         embedding_base_url="http://localhost:11434/",
@@ -59,6 +60,8 @@ def test_config_rejects_invalid_log_level_and_optional_url() -> None:
         AppSettings(log_level="TRACE")
     with pytest.raises(ValidationError):
         AppSettings(llm_base_url="ftp://example.com")
+    with pytest.raises(ValidationError):
+        AppSettings(groq_base_url="ftp://groq.example")
 
 
 def test_role_hierarchy_and_require_role() -> None:

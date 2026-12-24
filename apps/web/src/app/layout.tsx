@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TradeShock — Supply-Chain Disruption Intelligence",
+  title: "TradeShock — Supply Chain Intelligence & Response Platform",
   description: "From external signals to verified business action.",
 };
 

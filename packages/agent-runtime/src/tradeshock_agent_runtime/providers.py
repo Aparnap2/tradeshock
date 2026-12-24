@@ -35,6 +35,8 @@ class ProviderConfig:
     max_tokens: int = 1024
     input_cost_per_1k_usd: Decimal = Decimal("0")
     output_cost_per_1k_usd: Decimal = Decimal("0")
+    reasoning_effort: str | None = None
+    use_max_completion_tokens: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,16 +148,22 @@ class OpenAICompatibleLLMProvider:
         if self._config.api_key:
             headers["Authorization"] = f"Bearer {self._config.api_key}"
 
-        payload = {
+        payload: dict[str, object] = {
             "model": self._config.model,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            "max_tokens": min(self._config.max_tokens, budget),
             "temperature": 0,
             "response_format": {"type": "json_object"},
         }
+        token_limit = min(self._config.max_tokens, budget)
+        if self._config.use_max_completion_tokens:
+            payload["max_completion_tokens"] = token_limit
+        else:
+            payload["max_tokens"] = token_limit
+        if self._config.reasoning_effort is not None:
+            payload["reasoning_effort"] = self._config.reasoning_effort
 
         start = time.perf_counter()
         try:
