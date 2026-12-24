@@ -280,6 +280,49 @@ async def test_fallback_provider_uses_groq_after_primary_failure() -> None:
     assert seen_payloads[0]["reasoning_effort"] == "low"
 
 
+async def test_llm_provider_enforces_budget_on_reported_usage() -> None:
+    recorded: list[UsageRecordInput] = []
+
+    async def sink(item: UsageRecordInput) -> None:
+        recorded.append(item)
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps({"summary": "Delay expected", "severity": "high"})
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 600, "completion_tokens": 100},
+            },
+        )
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        provider = OpenAICompatibleLLMProvider(
+            ProviderConfig(base_url="http://mock-llm.local", model="test-model"),
+            usage_sink=sink,
+            client=client,
+        )
+        with pytest.raises(BudgetExceededError):
+            await provider.complete_structured(
+                system_prompt="Return JSON",
+                user_prompt="Analyze delay",
+                response_model=DisruptionSummary,
+                correlation_id="corr-budget-usage",
+                token_budget=512,
+            )
+
+    assert len(recorded) == 1
+    assert recorded[0].status == "budget_exceeded"
+    assert recorded[0].input_tokens == 600
+    assert recorded[0].output_tokens == 100
+
+
 async def test_fallback_provider_propagates_budget_exceeded() -> None:
     from tradeshock_agent_runtime import FallbackLLMProvider
 

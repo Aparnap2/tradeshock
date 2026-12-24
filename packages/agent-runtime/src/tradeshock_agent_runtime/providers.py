@@ -88,7 +88,13 @@ class _RetryableHttpError(Exception):
 
 
 def _estimate_tokens(text: str) -> int:
-    return max(1, (len(text) + 3) // 4)
+    """Conservative token estimate (upper bound) for pre-dispatch budget checks.
+
+    Uses at most 3 characters per token so the estimate never undercounts
+    relative to common tokenizers; the provider's reported usage is enforced
+    exactly against the budget after the call.
+    """
+    return max(1, len(text) // 3 + 1)
 
 
 def _compute_cost(cfg: ProviderConfig, input_tokens: int, output_tokens: int) -> Decimal:
@@ -192,6 +198,25 @@ class OpenAICompatibleLLMProvider:
 
         latency_ms = int((time.perf_counter() - start) * 1000)
         parsed, input_tokens, output_tokens = self._parse_response(body, response_model)
+        total_tokens = input_tokens + output_tokens
+        if total_tokens > budget:
+            await self._emit_usage(
+                UsageRecordInput(
+                    tenant_id=tenant_id,
+                    correlation_id=correlation_id,
+                    provider=self._config.provider_name,
+                    model=self._config.model,
+                    operation="chat_completion",
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    estimated_cost_usd=Decimal("0"),
+                    latency_ms=latency_ms,
+                    status="budget_exceeded",
+                )
+            )
+            raise BudgetExceededError(
+                f"Provider-reported tokens ({total_tokens}) exceed budget ({budget})."
+            )
         cost = _compute_cost(self._config, input_tokens, output_tokens)
 
         await self._emit_usage(
