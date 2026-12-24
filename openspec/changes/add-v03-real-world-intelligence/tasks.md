@@ -33,10 +33,10 @@
 - [x] Unit + PG + concurrent execution tests
 
 ## M7 Hardening
-- [ ] RLS verification for new tables (non-owner role)
-- [ ] Concurrency/load tests on PG16
-- [ ] Dependency vulnerability scans recorded
-- [ ] Backup → restore drill on scratch DB with script/evidence
+- [x] RLS verification for new tables (non-owner role)
+- [x] Concurrency/load tests on PG16
+- [x] Dependency vulnerability scans recorded
+- [x] Backup → restore drill on scratch DB with script/evidence
 
 ## M8 Live scenario & product
 - [ ] Real GDELT/RSS polling live, corroborated event selected

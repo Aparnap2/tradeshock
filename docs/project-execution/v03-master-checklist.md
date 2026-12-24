@@ -63,10 +63,10 @@ real and exercised.
 - [x] Unit + PG + concurrency tests
 
 ## M7 Hardening
-- [ ] RLS verification for new tables under non-owner role
-- [ ] Concurrency/load tests (scheduler claim, duplicate execute, ingest race)
-- [ ] Dependency vulnerability scans (Python + Node) recorded
-- [ ] Backup → restore drill on scratch database + script + evidence
+- [x] RLS verification for new tables under non-owner role
+- [x] Concurrency/load tests (scheduler claim, duplicate execute, ingest race)
+- [x] Dependency vulnerability scans (Python + Node) recorded
+- [x] Backup → restore drill on scratch database + script + evidence
 
 ## M8 Live end-to-end scenario + product surfaces
 - [ ] Real public feed sources (GDELT + RSS) configured and polled live

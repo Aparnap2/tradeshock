@@ -1,0 +1,30 @@
+{
+  "recorded_at": "2026-12-24T06:08:00Z",
+  "rls_verification": {
+    "test": "tests/integration/test_v03_pg_rls.py::test_pg_rls_enforced_on_v03_corroborations_and_dispatches",
+    "tables_verified": ["events.event_corroborations", "actions.action_dispatches"],
+    "role_attributes": "NOLOGIN NOSUPERUSER NOBYPASSRLS",
+    "result": "passed",
+    "duration_seconds": 0.46
+  },
+  "concurrency_tests": {
+    "scheduler_claim_race": "tests/integration/test_v03_pg_scheduler.py::test_pg_concurrent_workers_claim_due_source_once (passed)",
+    "stale_run_recovery": "tests/integration/test_v03_pg_scheduler.py::test_pg_stale_run_recovery_resyncs_without_duplicate_events (passed)",
+    "concurrent_action_dispatch": "tests/integration/test_v03_pg_dispatch.py::test_pg_concurrent_dispatch_yields_single_outbox_and_receipt (passed)"
+  },
+  "dependency_scans": {
+    "pnpm_audit_prod": "No known vulnerabilities found",
+    "pip_audit": "No known vulnerabilities found",
+    "unavailable_local_scanners": ["trivy", "semgrep", "gitleaks"]
+  },
+  "backup_restore_drill": {
+    "script": "scripts/drill-backup-restore.sh",
+    "status": "passed",
+    "alembic_revision": "0007_v03_real_world_engine",
+    "tables": 44,
+    "tenants": 7,
+    "events": 5,
+    "scratch_db": "tradeshock_restore_drill",
+    "primary_untouched": true
+  }
+}
