@@ -1,81 +1,96 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ApiClientError,
-  approveAction,
-  executeDryRunAction,
-  fetchActions,
-  fetchAudit,
   fetchCurrentUser,
-  fetchEvents,
-  fetchInvestigations,
-  fetchModels,
   fetchReadiness,
-  fetchRecommendations,
-  fetchScenarios,
-  fetchSuppliers,
+  fetchWorkspaceSnapshot,
   ingestSampleEvent,
   loginWithPassword,
   logoutSession,
+  registerTenant,
   runInvestigation,
   seedSyntheticDemo,
-  type ActionRow,
-  type AuditRow,
-  type EventRow,
   type HealthResponse,
-  type InvestigationRow,
-  type ModelRow,
-  type RecommendationRow,
-  type ScenarioRow,
-  type SupplierRow,
   type UserResponse,
+  type WorkspaceSnapshot,
 } from "@/lib/api";
+import { AgentOperationsView } from "./AgentOperationsView";
+import { AuditGovernanceView } from "./AuditGovernanceView";
+import { CommandCenterView, type NavKey } from "./CommandCenterView";
+import { DecisionsApprovalsView } from "./DecisionsApprovalsView";
+import {
+  IconAudit,
+  IconChevron,
+  IconCommand,
+  IconCpu,
+  IconInvestigation,
+  IconLogOut,
+  IconMenu,
+  IconNetwork,
+  IconRadar,
+  IconRefresh,
+  IconScenario,
+  IconSearch,
+  IconShield,
+} from "./Icons";
+import { IntelligenceFeedView } from "./IntelligenceFeedView";
+import { InvestigationWorkspaceView } from "./InvestigationWorkspaceView";
+import { Badge, LifecycleRail } from "./Primitives";
+import { ScenarioIntelligenceView } from "./ScenarioIntelligenceView";
+import { SupplyNetworkView } from "./SupplyNetworkView";
 
-type LoadState = "loading" | "ready" | "error";
-type TabKey =
-  | "overview"
-  | "suppliers"
-  | "events"
-  | "investigations"
-  | "scenarios"
-  | "actions"
-  | "models"
-  | "audit";
+const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
+  suppliers: [],
+  sites: [],
+  skus: [],
+  purchaseOrders: [],
+  inventory: [],
+  shipments: [],
+  events: [],
+  investigations: [],
+  scenarios: [],
+  recommendations: [],
+  actions: [],
+  models: [],
+  audit: [],
+  usage: [],
+};
 
-const TABS: readonly { key: TabKey; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "suppliers", label: "Suppliers" },
-  { key: "events", label: "Events" },
-  { key: "investigations", label: "Investigations" },
-  { key: "scenarios", label: "Scenarios" },
-  { key: "actions", label: "Actions" },
-  { key: "models", label: "Models" },
-  { key: "audit", label: "Audit" },
+const NAV_ITEMS: readonly { key: NavKey; label: string; icon: ReactNode }[] = [
+  { key: "command", label: "Command Center", icon: <IconCommand /> },
+  { key: "intelligence", label: "Intelligence Feed", icon: <IconRadar /> },
+  { key: "investigations", label: "Investigations", icon: <IconInvestigation /> },
+  { key: "network", label: "Supply Network", icon: <IconNetwork /> },
+  { key: "scenarios", label: "Scenarios", icon: <IconScenario /> },
+  { key: "decisions", label: "Decisions & Approvals", icon: <IconShield /> },
+  { key: "agents", label: "Agent Operations", icon: <IconCpu /> },
+  { key: "audit", label: "Audit & Governance", icon: <IconAudit /> },
 ];
 
 export function WorkspaceShell() {
-  const [healthState, setHealthState] = useState<LoadState>("loading");
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthState, setHealthState] = useState<"loading" | "ready" | "error">("loading");
   const [healthError, setHealthError] = useState<string | null>(null);
 
   const [user, setUser] = useState<UserResponse | null>(null);
-  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<"signin" | "register">("signin");
   const [authError, setAuthError] = useState<string | null>(null);
-  const [email, setEmail] = useState<string>("");
-  const [password, setPassword] = useState<string>("");
-  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [tenantName, setTenantName] = useState("");
+  const [tenantSlug, setTenantSlug] = useState("");
+  const [displayName, setDisplayName] = useState("");
 
-  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [activeNav, setActiveNav] = useState<NavKey>("command");
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [investigations, setInvestigations] = useState<InvestigationRow[]>([]);
-  const [scenarios, setScenarios] = useState<ScenarioRow[]>([]);
-  const [recommendations, setRecommendations] = useState<RecommendationRow[]>([]);
-  const [actions, setActions] = useState<ActionRow[]>([]);
-  const [models, setModels] = useState<ModelRow[]>([]);
-  const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(EMPTY_SNAPSHOT);
 
   const refreshStatus = useCallback(async () => {
     setHealthState("loading");
@@ -91,27 +106,11 @@ export function WorkspaceShell() {
     }
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
+  const refreshWorkspace = useCallback(async (role: UserResponse["role"]) => {
     setWorkspaceError(null);
     try {
-      const [sup, ev, inv, sc, rec, act, mod, aud] = await Promise.all([
-        fetchSuppliers(),
-        fetchEvents(),
-        fetchInvestigations(),
-        fetchScenarios(),
-        fetchRecommendations(),
-        fetchActions(),
-        fetchModels(),
-        fetchAudit(),
-      ]);
-      setSuppliers(sup);
-      setEvents(ev);
-      setInvestigations(inv);
-      setScenarios(sc);
-      setRecommendations(rec);
-      setActions(act);
-      setModels(mod);
-      setAuditRows(aud);
+      const data = await fetchWorkspaceSnapshot(role);
+      setSnapshot(data);
     } catch (err) {
       setWorkspaceError(err instanceof Error ? err.message : "Failed to load workspace data");
     }
@@ -126,17 +125,13 @@ export function WorkspaceShell() {
         if (active) {
           setUser(current);
           if (current) {
-            await refreshWorkspace();
+            await refreshWorkspace(current.role);
           }
         }
       } catch {
-        if (active) {
-          setUser(null);
-        }
+        if (active) setUser(null);
       } finally {
-        if (active) {
-          setAuthLoading(false);
-        }
+        if (active) setAuthLoading(false);
       }
     }
     void init();
@@ -145,21 +140,28 @@ export function WorkspaceShell() {
     };
   }, [refreshStatus, refreshWorkspace]);
 
-  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleAuthSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     setAuthError(null);
     setSubmitting(true);
     try {
-      const session = await loginWithPassword(email, password);
+      const session =
+        authMode === "signin"
+          ? await loginWithPassword(email, password)
+          : await registerTenant({
+              tenant_name: tenantName,
+              tenant_slug: tenantSlug,
+              email,
+              display_name: displayName,
+              password,
+            });
       setUser(session.user);
       setPassword("");
-      await refreshWorkspace();
+      await refreshWorkspace(session.user.role);
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setAuthError(err.message);
-      } else {
-        setAuthError("Unable to reach authentication service.");
-      }
+      setAuthError(
+        err instanceof ApiClientError ? err.message : "Unable to reach authentication service.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -167,144 +169,178 @@ export function WorkspaceShell() {
 
   async function handleSignOut() {
     setSubmitting(true);
-    setAuthError(null);
     try {
       await logoutSession();
       setUser(null);
-      setSuppliers([]);
-      setEvents([]);
-      setInvestigations([]);
+      setSnapshot(EMPTY_SNAPSHOT);
+      setActiveNav("command");
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Sign-out failed.");
+      setWorkspaceError(err instanceof Error ? err.message : "Sign-out failed.");
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function runAction(fn: () => Promise<unknown>) {
+  async function runAndRefresh(fn: () => Promise<unknown>, nextTab?: NavKey) {
+    if (!user) return;
     setSubmitting(true);
     setWorkspaceError(null);
     try {
       await fn();
-      await refreshWorkspace();
+      await refreshWorkspace(user.role);
+      if (nextTab) setActiveNav(nextTab);
     } catch (err) {
-      setWorkspaceError(err instanceof Error ? err.message : "Operation failed");
+      setWorkspaceError(err instanceof Error ? err.message : "Operation failed.");
     } finally {
       setSubmitting(false);
     }
   }
 
-  return (
-    <main className="shell">
-      <header className="header">
-        <div className="brand">
-          <h1>TradeShock</h1>
-          <p>Proactive supply-chain disruption decision intelligence</p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => {
-            void refreshStatus();
-            if (user) {
-              void refreshWorkspace();
-            }
-          }}
-        >
-          Refresh status
-        </button>
-      </header>
+  if (authLoading) {
+    return (
+      <main className="auth-page">
+        <p style={{ color: "var(--muted)" }} role="status">
+          Initializing TradeShock Control Tower…
+        </p>
+      </main>
+    );
+  }
 
-      <div className="grid">
-        <section className="card" aria-labelledby="health-heading">
-          <h2 id="health-heading">API Readiness</h2>
-          {healthState === "loading" && (
-            <p className="muted" role="status">
-              Checking live backend readiness…
-            </p>
-          )}
-          {healthState === "ready" && health !== null && (
-            <>
-              <p>
-                <span className="badge badge-ok">Ready</span>
-              </p>
-              <dl className="dl">
-                <dt>Service</dt>
-                <dd>{health.service}</dd>
-                <dt>Environment</dt>
-                <dd>{health.environment}</dd>
-                {health.components.map((comp) => (
-                  <div key={comp.name} style={{ display: "contents" }}>
-                    <dt>{comp.name}</dt>
-                    <dd>
-                      {comp.status}
-                      {typeof comp.latency_ms === "number" ? ` (${comp.latency_ms} ms)` : ""}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </>
-          )}
-          {healthState === "error" && (
-            <>
-              <p>
-                <span className="badge badge-err">Unavailable</span>
-              </p>
-              <p className="alert alert-err" role="alert">
-                {healthError ??
-                  (health
-                    ? `Service reported status '${health.status}'.`
-                    : "Backend readiness check failed.")}
-              </p>
-              <p className="muted">
-                No fabricated status or demo metrics are displayed when the backend is unavailable.
-              </p>
-            </>
-          )}
-        </section>
-
-        <section className="card" aria-labelledby="session-heading">
-          <h2 id="session-heading">Tenant Session</h2>
-          {authLoading ? (
-            <p className="muted" role="status">
-              Checking session…
-            </p>
-          ) : user !== null ? (
+  if (!user) {
+    return (
+      <main className="auth-page">
+        <div className="auth-grid">
+          <section className="auth-hero">
             <div>
-              <p>
-                <span className="badge badge-ok">Signed in</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
+                <span className="brand-glyph">TS</span>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: 18, letterSpacing: "-0.02em" }}>TradeShock</h1>
+                  <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
+                    Supply Chain Intelligence &amp; Response Platform
+                  </p>
+                </div>
+              </div>
+              <h2 style={{ margin: "0 0 10px", fontSize: 22, letterSpacing: "-0.02em" }}>
+                From external signals to verified business action.
+              </h2>
+              <p style={{ margin: "0 0 18px", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                Tenant-isolated disruption monitoring, deterministic financial impact, bounded
+                LangGraph investigations, and payload-bound human approvals.
               </p>
-              <dl className="dl" style={{ marginBottom: "1rem" }}>
-                <dt>Email</dt>
-                <dd>{user.email}</dd>
-                <dt>Tenant</dt>
-                <dd>{user.tenant_name}</dd>
-                <dt>Role</dt>
-                <dd>{user.role}</dd>
-              </dl>
-              {authError && (
-                <p className="alert alert-err" role="alert">
-                  {authError}
+              <LifecycleRail activeIndex={0} />
+            </div>
+
+            <div className="panel panel-tight" style={{ background: "var(--surface)" }}>
+              <div className="panel-header" style={{ marginBottom: 6 }}>
+                <span className="panel-title">Live Backend Readiness</span>
+                {healthState === "ready" && <Badge tone="ok">Ready</Badge>}
+                {healthState === "loading" && <Badge tone="info">Checking…</Badge>}
+                {healthState === "error" && <Badge tone="crit">Unavailable</Badge>}
+              </div>
+              {healthState === "ready" && health ? (
+                <dl className="dl-kv">
+                  <dt>Service</dt>
+                  <dd className="mono">{health.service}</dd>
+                  <dt>Environment</dt>
+                  <dd className="mono">{health.environment}</dd>
+                  {health.components.map((c) => (
+                    <div key={c.name} style={{ display: "contents" }}>
+                      <dt>{c.name}</dt>
+                      <dd className="mono">
+                        {c.status}
+                        {typeof c.latency_ms === "number" ? ` (${c.latency_ms} ms)` : ""}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : healthState === "error" ? (
+                <p style={{ margin: 0, fontSize: 12, color: "var(--crit)" }} role="alert">
+                  {healthError ?? "Backend readiness check failed."} No fabricated metrics are
+                  shown.
+                </p>
+              ) : (
+                <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
+                  Contacting API health endpoint…
                 </p>
               )}
+            </div>
+          </section>
+
+          <section className="auth-card">
+            <div className="chip-row" style={{ marginBottom: 16 }}>
               <button
                 type="button"
-                className="btn btn-secondary"
-                disabled={submitting}
-                onClick={() => void handleSignOut()}
+                className={`chip ${authMode === "signin" ? "active" : ""}`}
+                onClick={() => {
+                  setAuthMode("signin");
+                  setAuthError(null);
+                }}
               >
-                Sign out
+                Sign in
+              </button>
+              <button
+                type="button"
+                className={`chip ${authMode === "register" ? "active" : ""}`}
+                onClick={() => {
+                  setAuthMode("register");
+                  setAuthError(null);
+                }}
+              >
+                Create tenant
               </button>
             </div>
-          ) : (
-            <form onSubmit={(e) => void handleSignIn(e)} noValidate>
+
+            <form onSubmit={(e) => void handleAuthSubmit(e)} noValidate>
               {authError && (
-                <p className="alert alert-err" role="alert">
+                <p className="banner banner-err" style={{ marginBottom: 12 }} role="alert">
                   {authError}
                 </p>
               )}
+              {authMode === "register" && (
+                <>
+                  <div className="field">
+                    <label htmlFor="tenant-name">Organization Name</label>
+                    <input
+                      id="tenant-name"
+                      required
+                      value={tenantName}
+                      onChange={(e) => {
+                        setTenantName(e.target.value);
+                        if (!tenantSlug) {
+                          setTenantSlug(
+                            e.target.value
+                              .toLowerCase()
+                              .replace(/[^a-z0-9]+/g, "-")
+                              .replace(/^-|-$/g, ""),
+                          );
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="tenant-slug">Workspace Slug</label>
+                    <input
+                      id="tenant-slug"
+                      required
+                      className="mono"
+                      value={tenantSlug}
+                      onChange={(e) => setTenantSlug(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="display-name">Display Name</label>
+                    <input
+                      id="display-name"
+                      required
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
               <div className="field">
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">Work Email</label>
                 <input
                   id="email"
                   name="email"
@@ -321,243 +357,291 @@ export function WorkspaceShell() {
                   id="password"
                   name="password"
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete={authMode === "signin" ? "current-password" : "new-password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
-              <button type="submit" className="btn" disabled={submitting}>
-                {submitting ? "Signing in…" : "Sign in"}
+              <button
+                type="submit"
+                className="btn"
+                style={{ width: "100%", marginTop: 6 }}
+                disabled={submitting}
+              >
+                {submitting
+                  ? "Authenticating…"
+                  : authMode === "signin"
+                    ? "Sign in"
+                    : "Create isolated tenant"}
               </button>
             </form>
-          )}
-        </section>
-      </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
-      {user !== null && (
-        <section className="card" style={{ marginTop: "1rem" }} aria-label="Operational Workspace">
-          <nav
-            role="tablist"
-            style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}
-          >
-            {TABS.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.key}
-                className={activeTab === tab.key ? "btn" : "btn btn-secondary"}
-                onClick={() => setActiveTab(tab.key)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
+  const canWrite = user.role !== "viewer";
+  const canApprove = user.role === "admin" || user.role === "owner";
+  const canPromote = user.role === "owner";
+  const pendingCount = snapshot.actions.filter((a) => a.approval_status === "pending").length;
+  const critCount = snapshot.events.filter(
+    (e) => e.severity === "critical" || e.severity === "high",
+  ).length;
+  const activeNavMeta = NAV_ITEMS.find((n) => n.key === activeNav) ?? NAV_ITEMS[0]!;
 
-          {workspaceError && (
-            <p className="alert alert-err" role="alert">
-              {workspaceError}
-            </p>
-          )}
-
-          {activeTab === "overview" && (
-            <div>
-              <h2>Command Center (Live Persisted Counts)</h2>
-              <dl className="dl" style={{ marginBottom: "1rem" }}>
-                <dt>Suppliers</dt>
-                <dd>{suppliers.length}</dd>
-                <dt>Events</dt>
-                <dd>{events.length}</dd>
-                <dt>Investigations</dt>
-                <dd>{investigations.length}</dd>
-                <dt>Recommendations</dt>
-                <dd>{recommendations.length}</dd>
-                <dt>Actions</dt>
-                <dd>{actions.length}</dd>
-              </dl>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={submitting}
-                  onClick={() => void runAction(seedSyntheticDemo)}
-                >
-                  Seed synthetic dataset
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={submitting}
-                  onClick={() => void runAction(ingestSampleEvent)}
-                >
-                  Ingest synthetic event
-                </button>
+  return (
+    <div className={`app-layout ${collapsed ? "collapsed" : ""}`}>
+      <aside
+        className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}
+        aria-label="Primary navigation"
+      >
+        <div className="sidebar-brand">
+          <div className="brand-mark">
+            <span className="brand-glyph">TS</span>
+            {!collapsed && (
+              <div>
+                <div className="brand-title">TradeShock</div>
+                <div className="brand-sub">Control Tower</div>
               </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setCollapsed((v) => !v)}
+          >
+            <IconChevron style={{ transform: collapsed ? "none" : "rotate(180deg)" }} />
+          </button>
+        </div>
+
+        <nav className="nav-list">
+          {NAV_ITEMS.map((item) => {
+            const count =
+              item.key === "intelligence"
+                ? critCount
+                : item.key === "decisions"
+                  ? pendingCount
+                  : item.key === "investigations"
+                    ? snapshot.investigations.length
+                    : 0;
+            const tone =
+              item.key === "intelligence" && critCount > 0
+                ? "crit"
+                : item.key === "decisions" && pendingCount > 0
+                  ? "warn"
+                  : "";
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-current={activeNav === item.key ? "page" : undefined}
+                className={`nav-item ${activeNav === item.key ? "active" : ""}`}
+                onClick={() => {
+                  setActiveNav(item.key);
+                  setMobileOpen(false);
+                }}
+              >
+                {item.icon}
+                {!collapsed && (
+                  <>
+                    <span>{item.label}</span>
+                    {count > 0 && <span className={`nav-badge ${tone}`}>{count}</span>}
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="health-pill">
+            <span
+              className={`dot ${
+                healthState === "ready"
+                  ? "dot-ok"
+                  : healthState === "error"
+                    ? "dot-err"
+                    : "dot-warn"
+              }`}
+            />
+            {!collapsed && (
+              <span>
+                {healthState === "ready"
+                  ? `DB healthy (${health?.components[0]?.latency_ms ?? "?"}ms)`
+                  : healthState === "error"
+                    ? "API / DB unavailable"
+                    : "Checking health…"}
+              </span>
+            )}
+          </div>
+          {!collapsed && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ width: "100%" }}
+              onClick={() => void handleSignOut()}
+            >
+              <IconLogOut />
+              Sign out
+            </button>
+          )}
+        </div>
+      </aside>
+
+      <div className="main-col">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="icon-btn mobile-only"
+              aria-label="Toggle navigation menu"
+              onClick={() => setMobileOpen((v) => !v)}
+            >
+              <IconMenu />
+            </button>
+            <div className="breadcrumb">
+              <span>{user.tenant_name}</span>
+              <span aria-hidden="true">/</span>
+              <strong>{activeNavMeta.label}</strong>
+            </div>
+            <Badge tone="neutral">{health?.environment ?? "unknown"}</Badge>
+          </div>
+          <div className="topbar-right">
+            <label className="search-box" aria-label="Search workspace">
+              <IconSearch />
+              <input
+                type="search"
+                placeholder="Filter signals, suppliers, audit…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Refresh workspace"
+              onClick={() => {
+                void refreshStatus();
+                void refreshWorkspace(user.role);
+              }}
+            >
+              <IconRefresh />
+            </button>
+            <Badge tone="info">
+              {user.display_name} · {user.role}
+            </Badge>
+          </div>
+        </header>
+
+        <main className="content">
+          {workspaceError && (
+            <div className="banner banner-err" role="alert">
+              <span>{workspaceError}</span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setWorkspaceError(null)}
+              >
+                Dismiss
+              </button>
             </div>
           )}
 
-          {activeTab === "suppliers" && (
-            <div>
-              <h2>Suppliers</h2>
-              {suppliers.length === 0 ? (
-                <p className="muted">No suppliers imported yet.</p>
-              ) : (
-                <ul>
-                  {suppliers.map((s) => (
-                    <li key={s.id}>
-                      <strong>{s.name}</strong> ({s.country_code ?? "missing"}) · {s.criticality} ·
-                      quality {s.data_quality_score}
-                      {s.is_synthetic ? " [synthetic]" : ""}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {activeNav === "command" && (
+            <CommandCenterView
+              data={snapshot}
+              health={health}
+              submitting={submitting}
+              canWrite={canWrite}
+              onNavigate={setActiveNav}
+              onSeedDemo={() => void runAndRefresh(seedSyntheticDemo)}
+              onIngestSample={() => void runAndRefresh(ingestSampleEvent)}
+              onInvestigate={(id) =>
+                void runAndRefresh(() => runInvestigation(id), "investigations")
+              }
+            />
           )}
 
-          {activeTab === "events" && (
-            <div>
-              <h2>External Events</h2>
-              {events.length === 0 ? (
-                <p className="muted">No events ingested yet.</p>
-              ) : (
-                <ul>
-                  {events.map((ev) => (
-                    <li key={ev.id} style={{ marginBottom: "0.5rem" }}>
-                      <strong>{ev.title}</strong> [{ev.category} / {ev.severity}]
-                      {ev.prompt_injection_suspected ? " ⚠ injection flagged" : ""}{" "}
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={submitting}
-                        onClick={() => void runAction(() => runInvestigation(ev.id))}
-                      >
-                        Investigate
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {activeNav === "intelligence" && (
+            <IntelligenceFeedView
+              events={snapshot.events}
+              searchQuery={searchQuery}
+              canWrite={canWrite}
+              submitting={submitting}
+              onInvestigate={(id) =>
+                void runAndRefresh(() => runInvestigation(id), "investigations")
+              }
+              onIngestSample={() => void runAndRefresh(ingestSampleEvent)}
+              onRefresh={() => refreshWorkspace(user.role)}
+              onError={setWorkspaceError}
+            />
           )}
 
-          {activeTab === "investigations" && (
-            <div>
-              <h2>Investigations & Evidence</h2>
-              {investigations.length === 0 ? (
-                <p className="muted">No investigations run yet.</p>
-              ) : (
-                <ul>
-                  {investigations.map((inv) => (
-                    <li key={inv.id}>
-                      <strong>{inv.status}</strong> (confidence {inv.confidence},{" "}
-                      {inv.evidence.length} evidence items
-                      {inv.has_conflicts ? ", conflicts preserved" : ""}): {inv.summary}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {activeNav === "investigations" && (
+            <InvestigationWorkspaceView
+              investigations={snapshot.investigations}
+              events={snapshot.events}
+              onOpenDecisions={() => setActiveNav("decisions")}
+            />
           )}
 
-          {activeTab === "scenarios" && (
-            <div>
-              <h2>Deterministic Scenarios</h2>
-              {scenarios.length === 0 ? (
-                <p className="muted">No scenario runs recorded yet.</p>
-              ) : (
-                <ul>
-                  {scenarios.map((sc) => (
-                    <li key={sc.id}>
-                      <strong>{sc.name}</strong> ({sc.formula_version})
-                      {sc.missing_inputs.length > 0
-                        ? ` · missing: ${sc.missing_inputs.join(", ")}`
-                        : ""}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {activeNav === "network" && (
+            <SupplyNetworkView
+              data={snapshot}
+              searchQuery={searchQuery}
+              canWrite={canWrite}
+              submitting={submitting}
+              onSeedDemo={() => void runAndRefresh(seedSyntheticDemo)}
+              onRefresh={() => refreshWorkspace(user.role)}
+              onError={setWorkspaceError}
+            />
           )}
 
-          {activeTab === "actions" && (
-            <div>
-              <h2>Recommendations & Controlled Actions</h2>
-              {actions.length === 0 ? (
-                <p className="muted">No action requests queued yet.</p>
-              ) : (
-                <ul>
-                  {actions.map((act) => (
-                    <li key={act.id} style={{ marginBottom: "0.5rem" }}>
-                      <strong>{act.action_type}</strong> · approval: {act.approval_status} · exec:{" "}
-                      {act.execution_status} · verified: {act.verification_status}{" "}
-                      {act.approval_status === "pending" && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          disabled={submitting}
-                          onClick={() => void runAction(() => approveAction(act.id))}
-                        >
-                          Approve
-                        </button>
-                      )}
-                      {act.approval_status === "approved" &&
-                        act.execution_status !== "executed" && (
-                          <button
-                            type="button"
-                            className="btn"
-                            disabled={submitting}
-                            onClick={() => void runAction(() => executeDryRunAction(act.id))}
-                          >
-                            Execute dry-run
-                          </button>
-                        )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {activeNav === "scenarios" && (
+            <ScenarioIntelligenceView
+              scenarios={snapshot.scenarios}
+              investigations={snapshot.investigations}
+              canWrite={canWrite}
+              onRefresh={() => refreshWorkspace(user.role)}
+              onError={setWorkspaceError}
+            />
           )}
 
-          {activeTab === "models" && (
-            <div>
-              <h2>ML Model Registry</h2>
-              {models.length === 0 ? (
-                <p className="muted">No candidate models registered yet.</p>
-              ) : (
-                <ul>
-                  {models.map((m) => (
-                    <li key={m.id}>
-                      <strong>
-                        {m.model_name}:{m.version}
-                      </strong>{" "}
-                      [{m.status}] — {m.validation_scope}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {activeNav === "decisions" && (
+            <DecisionsApprovalsView
+              recommendations={snapshot.recommendations}
+              actions={snapshot.actions}
+              canWrite={canWrite}
+              canApprove={canApprove}
+              onRefresh={() => refreshWorkspace(user.role)}
+              onError={setWorkspaceError}
+            />
           )}
 
-          {activeTab === "audit" && (
-            <div>
-              <h2>Audit Trail</h2>
-              {auditRows.length === 0 ? (
-                <p className="muted">No audit events recorded yet.</p>
-              ) : (
-                <ul>
-                  {auditRows.slice(0, 20).map((a) => (
-                    <li key={a.id}>
-                      {a.event_type} ({a.outcome}) · {a.correlation_id}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {activeNav === "agents" && (
+            <AgentOperationsView
+              investigations={snapshot.investigations}
+              usage={snapshot.usage}
+              models={snapshot.models}
+              canAdmin={canApprove}
+              canPromote={canPromote}
+              onRefresh={() => refreshWorkspace(user.role)}
+              onError={setWorkspaceError}
+            />
           )}
-        </section>
-      )}
-    </main>
+
+          {activeNav === "audit" && (
+            <AuditGovernanceView
+              audit={snapshot.audit}
+              searchQuery={searchQuery}
+              role={user.role}
+            />
+          )}
+        </main>
+      </div>
+    </div>
   );
 }

@@ -60,6 +60,10 @@ class AppSettings(BaseSettings):
     llm_model: str | None = None
     openrouter_api_key: SecretStr | None = None
     model_name: str | None = None
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str = "https://api.groq.com/openai"
+    groq_fallback_model: str | None = None
+    groq_secondary_fallback_model: str | None = None
     llm_timeout_seconds: float = Field(default=15.0, gt=0.0, le=120.0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     llm_max_tokens: int = Field(default=1024, ge=1, le=32768)
@@ -106,13 +110,27 @@ class AppSettings(BaseSettings):
             raise ValueError("Optional URL settings must start with http:// or https://.")
         return cleaned.rstrip("/")
 
-    @field_validator("llm_model", "embedding_model")
+    @field_validator(
+        "llm_model",
+        "embedding_model",
+        "groq_fallback_model",
+        "groq_secondary_fallback_model",
+    )
     @classmethod
     def normalize_optional_model(cls, value: str | None) -> str | None:
         """Convert empty model strings to None."""
         if value is None or not value.strip():
             return None
         return value.strip()
+
+    @field_validator("groq_base_url")
+    @classmethod
+    def validate_groq_base_url(cls, value: str) -> str:
+        """Ensure GROQ_BASE_URL uses http(s) and has no trailing slash."""
+        cleaned = value.strip()
+        if not cleaned.startswith(("http://", "https://")):
+            raise ValueError("GROQ_BASE_URL must start with http:// or https://.")
+        return cleaned.rstrip("/")
 
     @model_validator(mode="after")
     def validate_production_guards(self) -> AppSettings:
@@ -131,6 +149,10 @@ class AppSettings(BaseSettings):
                 object.__setattr__(self, "llm_base_url", "https://openrouter.ai/api")
         if self.llm_model is None and self.model_name and self.model_name.strip():
             object.__setattr__(self, "llm_model", self.model_name.strip())
+        if self.groq_api_key is not None and self.groq_fallback_model is None:
+            object.__setattr__(self, "groq_fallback_model", "qwen/qwen3.8-27b")
+        if self.groq_api_key is not None and self.groq_secondary_fallback_model is None:
+            object.__setattr__(self, "groq_secondary_fallback_model", "openai/gpt-oss-120b")
         return self
 
     @property

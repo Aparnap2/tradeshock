@@ -1,5 +1,9 @@
 """LangGraph orchestration skeleton and provider-agnostic LLM adapters."""
 
+from tradeshock_agent_runtime.fallback import (
+    FallbackLLMProvider,
+    build_llm_provider_from_settings,
+)
 from tradeshock_agent_runtime.graph import (
     CheckpointerFactory,
     InMemoryCheckpointerFactory,
@@ -19,6 +23,7 @@ from tradeshock_agent_runtime.providers import (
 __all__ = [
     "CheckpointerFactory",
     "EmbeddingProvider",
+    "FallbackLLMProvider",
     "InMemoryCheckpointerFactory",
     "InvestigationSkeletonState",
     "LLMCompletionResult",
@@ -28,4 +33,5 @@ __all__ = [
     "ProviderConfig",
     "UsageSink",
     "build_investigation_skeleton_graph",
+    "build_llm_provider_from_settings",
 ]

@@ -60,6 +60,8 @@ def test_config_rejects_invalid_log_level_and_optional_url() -> None:
         AppSettings(log_level="TRACE")
     with pytest.raises(ValidationError):
         AppSettings(llm_base_url="ftp://example.com")
+    with pytest.raises(ValidationError):
+        AppSettings(groq_base_url="ftp://groq.example")
 
 
 def test_role_hierarchy_and_require_role() -> None:
