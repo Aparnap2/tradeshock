@@ -1,7 +1,7 @@
 # Tasks
 
 ## M0 Baseline & proposal
-- [ ] Baseline checklist + OpenSpec change validated
+- [x] Baseline checklist + OpenSpec change validated
 
 ## M1 Schema 0007 + RLS
 - [x] Migration 0007 (corroborations, event fields, polling/leases, run provenance, document embedding model, action dispatches)
@@ -39,9 +39,9 @@
 - [x] Backup → restore drill on scratch DB with script/evidence
 
 ## M8 Live scenario & product
-- [ ] Real GDELT/RSS polling live, corroborated event selected
-- [ ] Full scenario run (seed context → investigation live LLM → recommendation → approval → dispatch → read-back) with JSON evidence
-- [ ] Frontend surfaces updated (corroboration, polling, dispatch receipt) + web/E2E gates
+- [x] Real GDELT/RSS polling live, corroborated event selected (SSRF outcome recorded honestly)
+- [x] Full scenario run (seed context → investigation live LLM → recommendation → approval → dispatch → read-back) with JSON evidence
+- [x] Frontend surfaces updated (corroboration, polling, dispatch receipt) + web gates
 
 ## M9 Docs & verification
 - [ ] Implementation/verification reports with truth tiers

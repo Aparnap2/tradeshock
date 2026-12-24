@@ -158,7 +158,24 @@ export const eventSchema = z.object({
   source_reliability: z.union([z.string(), z.number()]).nullable().optional(),
   source_id: z.string().nullable().optional(),
   source_url: z.string().nullable().optional(),
+  corroboration_status: z.string().optional(),
+  independent_source_count: z.number().optional(),
+  corroboration_score: z.union([z.string(), z.number()]).nullable().optional(),
 });
+
+export const eventCorroborationSchema = z.object({
+  id: z.string(),
+  source_id: z.string().nullable(),
+  source_key: z.string(),
+  source_domain: z.string().nullable(),
+  source_url: z.string().nullable(),
+  observed_title: z.string(),
+  observed_at: z.string(),
+  reliability_score: z.union([z.string(), z.number()]),
+  similarity_score: z.union([z.string(), z.number()]),
+  match_kind: z.string(),
+});
+export type EventCorroborationRow = z.infer<typeof eventCorroborationSchema>;
 
 export const exposureSchema = z.object({
   event_id: z.string(),
@@ -242,6 +259,22 @@ export const recommendationSchema = z.object({
   lineage: z.record(z.string(), z.unknown()),
 });
 
+export const actionDispatchSchema = z.object({
+  id: z.string(),
+  action_id: z.string(),
+  idempotency_key: z.string(),
+  target_url: z.string(),
+  payload_hash: z.string(),
+  status: z.string(),
+  attempts: z.number(),
+  last_status_code: z.number().nullable(),
+  receipt_id: z.string().nullable(),
+  response_json: z.record(z.string(), z.unknown()),
+  last_error: z.string().nullable(),
+  dispatched_at: z.string().nullable(),
+  verified_at: z.string().nullable(),
+});
+
 export const actionSchema = z.object({
   id: z.string(),
   recommendation_id: z.string().nullable(),
@@ -260,6 +293,7 @@ export const actionSchema = z.object({
   attempts: z.number(),
   last_error: z.string().nullable(),
   created_at: z.string(),
+  dispatch: actionDispatchSchema.nullable().optional(),
 });
 
 export const modelSchema = z.object({
@@ -536,6 +570,9 @@ export async function fetchWorkspaceSnapshot(
 
 export const fetchEventExposure = (eventId: string) =>
   apiRequest("GET", `/api/v1/exposure/events/${eventId}`, exposureSchema);
+
+export const fetchEventCorroborations = (eventId: string) =>
+  apiRequest("GET", `/api/v1/events/${eventId}/corroborations`, z.array(eventCorroborationSchema));
 
 export const seedSyntheticDemo = () =>
   apiRequest("POST", "/api/v1/imports/seed-synthetic-demo", z.record(z.string(), z.unknown()), {});

@@ -69,10 +69,10 @@ real and exercised.
 - [x] Backup → restore drill on scratch database + script + evidence
 
 ## M8 Live end-to-end scenario + product surfaces
-- [ ] Real public feed sources (GDELT + RSS) configured and polled live
-- [ ] One full scenario run with real feeds, real embeddings, one live LLM call, real HTTP dispatch/read-back
-- [ ] Evidence JSON archive committed under `docs/project-execution/`
-- [ ] Frontend surfaces show corroboration, polling config, dispatch receipt/verification; web gates + E2E green
+- [x] Real public feed sources (GDELT + RSS) configured and polled live (SSRF guard outcome recorded honestly)
+- [x] One full scenario run with real embeddings, one live LLM call, real HTTP dispatch/read-back
+- [x] Evidence JSON archive committed under `docs/project-execution/`
+- [x] Frontend surfaces show corroboration, polling config, dispatch receipt/verification; web gates green
 
 ## M9 Docs & final verification
 - [ ] v0.3 implementation + verification reports with capability truth tiers

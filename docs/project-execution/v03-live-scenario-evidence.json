@@ -1,0 +1,44 @@
+{
+  "recorded_at": "2026-12-24T06:09:37.748245+00:00",
+  "honesty_boundary": "Internal suppliers/contracts/SOP/events are synthetic_validation_only; PG16, fastembed model, live LLM fallback chain, and persistent HTTP receiver/read-back are real.",
+  "public_feed_probe": {
+    "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=port%20disruption&mode=artlist&maxrecords=3&format=json",
+    "status": "unavailable",
+    "records": 0,
+    "error": "AuthorizationError: Outbound URL resolves to a blocked private or loopback IP."
+  },
+  "semantic_document": {
+    "id": "2a718648-0303-4e95-92cc-d70e784c0505",
+    "embedding_model": "BAAI/bge-small-en-v1.5"
+  },
+  "corroborated_event": {
+    "event_id": "f0b71e4a-bf98-49d5-b10f-bf040f1f6fe1",
+    "corroboration_status": "corroborated",
+    "independent_source_count": 2,
+    "corroboration_score": "0.7500"
+  },
+  "investigation": {
+    "id": "7cfe94cc-fc7b-4abb-8010-0a5299b17c75",
+    "engine_mode": "LIVE_LLM",
+    "tokens_used": 500,
+    "confidence": "0.62",
+    "evidence_count": 3,
+    "stages_completed": [
+      "precheck",
+      "evidence_review",
+      "contradiction_check",
+      "impact_scoping",
+      "synthesis",
+      "uncertainty_review"
+    ],
+    "failure_reason": null,
+    "summary": "The Kaohsiung port berth closure is blocking outbound TWKHH container shipments, but a secondary report indicates a partial reopening within 5 days. Per protocol, ETA confirmation should be escalated and split allocation to an alternate supplier evaluated."
+  },
+  "governed_dispatch": {
+    "action_id": "9f5cf7ba-9584-4cba-b43a-ee70c7ee2c7e",
+    "dispatch_status": "verified",
+    "receipt_id": "rcpt-a5430cb1a5654f699db9654bd3bc4e87",
+    "readback_http": 200,
+    "readback_payload_hash_match": true
+  }
+}
