@@ -42,6 +42,7 @@ from tradeshock_contracts.api import (
     UserResponse,
 )
 from tradeshock_contracts.config import AppSettings, load_settings
+from tradeshock_database.rate_limit import consume_rate_limit
 from tradeshock_database.session import (
     DatabaseHandle,
     check_database_readiness,
@@ -310,6 +311,16 @@ def create_app(
     max_auth_attempts = 30
     auth_window_seconds = 60.0
 
+    def _allow_in_memory(bucket_key: str) -> bool:
+        now_mono = time.monotonic()
+        bucket = auth_buckets[bucket_key]
+        while bucket and now_mono - bucket[0] > auth_window_seconds:
+            bucket.popleft()
+        if len(bucket) >= max_auth_attempts:
+            return False
+        bucket.append(now_mono)
+        return True
+
     @application.middleware("http")
     async def correlation_middleware(
         request: Request,
@@ -322,11 +333,23 @@ def create_app(
         try:
             if request.url.path in {"/api/v1/auth/login", "/api/v1/auth/register"}:
                 client_ip = request.client.host if request.client else "unknown"
-                now_mono = time.monotonic()
-                bucket = auth_buckets[f"{client_ip}:{request.url.path}"]
-                while bucket and now_mono - bucket[0] > auth_window_seconds:
-                    bucket.popleft()
-                if len(bucket) >= max_auth_attempts:
+                bucket_key = f"{client_ip}:{request.url.path}"
+                allowed = True
+                if cfg.async_database_url.startswith("postgresql"):
+                    try:
+                        async with handle.session_factory() as rl_session:
+                            allowed = await consume_rate_limit(
+                                rl_session,
+                                bucket_key=bucket_key,
+                                max_attempts=max_auth_attempts,
+                                window_seconds=int(auth_window_seconds),
+                            )
+                    except Exception:
+                        logger.warning("rate_limit_db_fallback", bucket_key=bucket_key)
+                        allowed = _allow_in_memory(bucket_key)
+                else:
+                    allowed = _allow_in_memory(bucket_key)
+                if not allowed:
                     err_body = ErrorResponse(
                         error_code="rate_limited",
                         message="Too many authentication attempts. Retry shortly.",
@@ -339,7 +362,6 @@ def create_app(
                     resp_429.headers["X-Correlation-ID"] = corr_id
                     resp_429.headers["X-Content-Type-Options"] = "nosniff"
                     return resp_429
-                bucket.append(now_mono)
 
             with tracer.start_as_current_span(f"{request.method} {request.url.path}"):
                 response = await call_next(request)

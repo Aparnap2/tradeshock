@@ -68,8 +68,8 @@ export function AgentOperationsView({
           <div>
             <h2 className="panel-title">LangGraph Execution Telemetry</h2>
             <p className="panel-sub">
-              Durable PostgresCheckpointSaver implemented in Cycle 2; API lifespan currently uses
-              mock-local execution
+              Durable PostgresCheckpointSaver active on PostgreSQL; synthesis stays MOCK_LLM unless
+              live mode is wired
             </p>
           </div>
           <Badge tone="info">LangGraph</Badge>

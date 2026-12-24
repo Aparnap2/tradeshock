@@ -46,9 +46,9 @@ Added `FallbackLLMProvider` and `build_llm_provider_from_settings` in `packages/
 
 ## 4. Known Limitations & Remaining Production-Readiness Gaps
 
-- Initial browser load emits one expected `401` on `GET /api/v1/auth/me` before sign-in and one `404` for `/favicon.ico` (no icon file yet).
+- Initial browser load emits one expected `401` on `GET /api/v1/auth/me` before sign-in (the `/favicon.ico` `404` is fixed via `apps/web/src/app/icon.svg`, and `390×844` mobile overflow is now `0px`).
 - API lifespan still executes investigations in deterministic `MOCK_LLM` mode; `build_llm_provider_from_settings` is verified and ready to wire into an opt-in live-LLM mode.
-- `PostgresCheckpointSaver`, DB-backed `consume_rate_limit`, and non-owner DB role (`SET LOCAL app.current_tenant_id`) remain implemented and migration-tested (`0005`) but not yet wired into the default API lifespan.
-- Frontend dependency audit (`pnpm audit --prod`) still reports upstream `postcss` (via `next`) and `zod` `^3.24.0` advisories deferred to a separate upgrade PR.
+- `PostgresCheckpointSaver`, DB-backed `consume_rate_limit`, and transaction-local `set_config('app.current_tenant_id', ...)` are now wired into the API routes/deps on PostgreSQL (Cycle 3); production deployments still need a dedicated non-owner DB role.
+- Frontend production audit (`pnpm audit --prod`) is now **0 known vulnerabilities** after overriding `postcss >=8.5.23` and upgrading `zod` to `^4.6.6`.
 - ML pipeline remains strictly `synthetic_validation_only`.
 - `trivy`, `semgrep`, and `gitleaks` are not installed locally; 24–72h soak test and disk exhaustion tests have not been executed.

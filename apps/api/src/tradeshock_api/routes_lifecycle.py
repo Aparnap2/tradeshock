@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any
@@ -18,7 +19,9 @@ from tradeshock_agent_runtime.investigation_graph import (
     build_investigation_graph,
     verify_claim_citations,
 )
-from tradeshock_api.deps import get_auth_context, get_db_session, require_min_role
+from tradeshock_agent_runtime.postgres_checkpointer import PostgresCheckpointSaver
+from tradeshock_api.deps import get_auth_context, get_db_session, get_settings, require_min_role
+from tradeshock_contracts.config import AppSettings
 from tradeshock_contracts.lifecycle import (
     ActionApproveRequest,
     ActionCreateRequest,
@@ -542,6 +545,7 @@ async def _collect_sku_inputs(
 async def create_investigation(
     body: InvestigationCreateRequest,
     ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
+    settings: Annotated[AppSettings, Depends(get_settings)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> InvestigationResponse:
     ev = (
@@ -598,7 +602,12 @@ async def create_investigation(
         evidence_items.append(conflict_item)
     await session.flush()
 
-    graph = build_investigation_graph()
+    checkpointer = (
+        PostgresCheckpointSaver(settings.async_database_url)
+        if settings.async_database_url.startswith("postgresql")
+        else None
+    )
+    graph = build_investigation_graph(checkpointer=checkpointer)
     state = InvestigationGraphState(
         tenant_id=ctx.tenant_id,
         investigation_id=inv.id,
@@ -607,7 +616,10 @@ async def create_investigation(
         evidence_ids=[str(e.id) for e in evidence_items],
         has_conflicts=body.include_conflict_demo,
     )
-    result = graph.invoke(state, config={"configurable": {"thread_id": inv.thread_id}})
+    def _invoke_graph() -> Any:
+        return graph.invoke(state, config={"configurable": {"thread_id": inv.thread_id}})
+
+    result = await asyncio.to_thread(_invoke_graph)
 
     # Validate grounded claims strictly against persisted evidence IDs.
     accepted, rejected = verify_claim_citations(

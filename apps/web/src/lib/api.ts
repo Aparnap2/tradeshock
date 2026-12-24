@@ -16,10 +16,10 @@ export const healthResponseSchema = z.object({
 });
 
 export const userResponseSchema = z.object({
-  user_id: z.string().uuid(),
-  email: z.string().email(),
+  user_id: z.guid(),
+  email: z.email(),
   display_name: z.string(),
-  tenant_id: z.string().uuid(),
+  tenant_id: z.guid(),
   tenant_name: z.string(),
   role: z.enum(["owner", "admin", "analyst", "viewer"]),
 });
@@ -198,8 +198,8 @@ export const investigationSchema = z.object({
   tokens_used: z.number(),
   steps_executed: z.number(),
   summary: z.string(),
-  exposure_snapshot: z.record(z.unknown()),
-  trace_log: z.array(z.record(z.unknown())),
+  exposure_snapshot: z.record(z.string(), z.unknown()),
+  trace_log: z.array(z.record(z.string(), z.unknown())),
   evidence: z.array(evidenceSchema),
   created_at: z.string(),
 });
@@ -208,8 +208,8 @@ export const scenarioSchema = z.object({
   id: z.string(),
   name: z.string(),
   formula_version: z.string(),
-  inputs_snapshot: z.record(z.unknown()),
-  outputs_snapshot: z.record(z.unknown()),
+  inputs_snapshot: z.record(z.string(), z.unknown()),
+  outputs_snapshot: z.record(z.string(), z.unknown()),
   missing_inputs: z.array(z.string()),
   created_at: z.string(),
 });
@@ -228,14 +228,14 @@ export const recommendationSchema = z.object({
   requires_approval: z.boolean(),
   decision_status: z.string(),
   rejection_reason: z.string().nullable(),
-  lineage: z.record(z.unknown()),
+  lineage: z.record(z.string(), z.unknown()),
 });
 
 export const actionSchema = z.object({
   id: z.string(),
   recommendation_id: z.string().nullable(),
   action_type: z.string(),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   payload_hash: z.string(),
   idempotency_key: z.string(),
   approval_status: z.string(),
@@ -243,9 +243,9 @@ export const actionSchema = z.object({
   approval_expires_at: z.string().nullable(),
   execution_status: z.string(),
   dry_run: z.boolean(),
-  execution_result: z.record(z.unknown()),
+  execution_result: z.record(z.string(), z.unknown()),
   verification_status: z.string(),
-  verification_evidence: z.record(z.unknown()),
+  verification_evidence: z.record(z.string(), z.unknown()),
   attempts: z.number(),
   last_error: z.string().nullable(),
   created_at: z.string(),
@@ -259,7 +259,7 @@ export const modelSchema = z.object({
   validation_scope: z.string(),
   dataset_version: z.string(),
   status: z.string(),
-  metrics: z.record(z.unknown()),
+  metrics: z.record(z.string(), z.unknown()),
   limitations: z.array(z.string()),
   promoted_at: z.string().nullable(),
 });
@@ -271,7 +271,7 @@ export const auditSchema = z.object({
   correlation_id: z.string(),
   actor_user_id: z.string().nullable(),
   payload_hash: z.string().nullable(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   created_at: z.string(),
 });
 
@@ -524,7 +524,7 @@ export const fetchEventExposure = (eventId: string) =>
   apiRequest("GET", `/api/v1/exposure/events/${eventId}`, exposureSchema);
 
 export const seedSyntheticDemo = () =>
-  apiRequest("POST", "/api/v1/imports/seed-synthetic-demo", z.record(z.unknown()), {});
+  apiRequest("POST", "/api/v1/imports/seed-synthetic-demo", z.record(z.string(), z.unknown()), {});
 
 export const importSuppliers = (input: {
   format: "csv" | "json";

@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Annotated, Any
 
 from fastapi import Depends, Request
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tradeshock_api.auth import LocalAuthProvider
@@ -61,6 +62,12 @@ async def get_auth_context(
         )
 
     tenant_id_var.set(str(ctx.tenant_id))
+    bind = session.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.current_tenant_id', :tid, true)"),
+            {"tid": str(ctx.tenant_id)},
+        )
     return ctx
 
 
