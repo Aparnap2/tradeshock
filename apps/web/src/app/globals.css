@@ -139,6 +139,8 @@ body {
   transition:
     background 120ms ease,
     color 120ms ease;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 
 .nav-item:hover {

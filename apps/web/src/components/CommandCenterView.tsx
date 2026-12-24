@@ -7,11 +7,16 @@ export type NavKey =
   | "command"
   | "intelligence"
   | "investigations"
+  | "exposure"
   | "network"
   | "scenarios"
   | "decisions"
+  | "monitoring"
+  | "reports"
+  | "models"
   | "agents"
-  | "audit";
+  | "audit"
+  | "settings";
 
 export function CommandCenterView({
   data,

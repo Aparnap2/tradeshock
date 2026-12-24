@@ -8,10 +8,12 @@ export function InvestigationWorkspaceView({
   investigations,
   events,
   onOpenDecisions,
+  onReassess,
 }: {
   investigations: InvestigationRow[];
   events: EventRow[];
   onOpenDecisions: () => void;
+  onReassess?: (investigationId: string) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(investigations[0]?.id ?? null);
   const active = investigations.find((i) => i.id === selectedId) ?? investigations[0] ?? null;
@@ -84,6 +86,15 @@ export function InvestigationWorkspaceView({
                 <button type="button" className="btn btn-sm" onClick={onOpenDecisions}>
                   Review Decisions
                 </button>
+                {onReassess && active && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => onReassess(active.id)}
+                  >
+                    Reassess investigation
+                  </button>
+                )}
               </div>
             </div>
 
@@ -97,6 +108,17 @@ export function InvestigationWorkspaceView({
 
             <p style={{ margin: "0 0 12px", fontSize: 13.5, color: "var(--text)" }}>
               {active.summary}
+            </p>
+            <p style={{ margin: "0 0 12px" }}>
+              <Badge tone="info">stage {active.stage ?? active.status}</Badge>{" "}
+              <Badge tone="neutral">engine {active.engine_mode ?? "MOCK_LLM"}</Badge>{" "}
+              {(active.stages_completed ?? []).map((stage) => (
+                <Badge key={stage} tone="ok">
+                  {stage}
+                </Badge>
+              ))}
+              {active.resumed_from_checkpoint && <Badge tone="warn">resumed from checkpoint</Badge>}
+              {active.failure_reason && <Badge tone="crit">{active.failure_reason}</Badge>}
             </p>
 
             <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>

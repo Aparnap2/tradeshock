@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ApiClientError,
@@ -10,13 +11,18 @@ import {
   loginWithPassword,
   logoutSession,
   registerTenant,
+  reassessInvestigation,
   runInvestigation,
   seedSyntheticDemo,
   type HealthResponse,
   type UserResponse,
   type WorkspaceSnapshot,
 } from "@/lib/api";
-import { AgentOperationsView } from "./AgentOperationsView";
+import { BusinessExposureView } from "./BusinessExposureView";
+import { ModelsView } from "./ModelsView";
+import { MonitoringView } from "./MonitoringView";
+import { ReportsView } from "./ReportsView";
+import { SettingsView } from "./SettingsView";
 import { AuditGovernanceView } from "./AuditGovernanceView";
 import { CommandCenterView, type NavKey } from "./CommandCenterView";
 import { DecisionsApprovalsView } from "./DecisionsApprovalsView";
@@ -58,18 +64,45 @@ const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
   usage: [],
 };
 
-const NAV_ITEMS: readonly { key: NavKey; label: string; icon: ReactNode }[] = [
-  { key: "command", label: "Command Center", icon: <IconCommand /> },
-  { key: "intelligence", label: "Intelligence Feed", icon: <IconRadar /> },
-  { key: "investigations", label: "Investigations", icon: <IconInvestigation /> },
-  { key: "network", label: "Supply Network", icon: <IconNetwork /> },
-  { key: "scenarios", label: "Scenarios", icon: <IconScenario /> },
-  { key: "decisions", label: "Decisions & Approvals", icon: <IconShield /> },
-  { key: "agents", label: "Agent Operations", icon: <IconCpu /> },
-  { key: "audit", label: "Audit & Governance", icon: <IconAudit /> },
+const NAV_ITEMS: readonly { key: NavKey; label: string; href: string; icon: ReactNode }[] = [
+  { key: "command", label: "Command Center", href: "/", icon: <IconCommand /> },
+  { key: "intelligence", label: "Global Intelligence", href: "/intelligence", icon: <IconRadar /> },
+  {
+    key: "investigations",
+    label: "Investigations",
+    href: "/investigations",
+    icon: <IconInvestigation />,
+  },
+  { key: "exposure", label: "Business Exposure", href: "/exposure", icon: <IconNetwork /> },
+  { key: "network", label: "Suppliers", href: "/suppliers", icon: <IconNetwork /> },
+  { key: "scenarios", label: "Scenarios & Forecasts", href: "/scenarios", icon: <IconScenario /> },
+  { key: "decisions", label: "Decision Workspace", href: "/decisions", icon: <IconShield /> },
+  { key: "monitoring", label: "Monitoring & Alerts", href: "/monitoring", icon: <IconRadar /> },
+  { key: "reports", label: "Reports", href: "/reports", icon: <IconAudit /> },
+  { key: "models", label: "Models & Evaluation", href: "/models", icon: <IconCpu /> },
+  { key: "audit", label: "Audit & Governance", href: "/audit", icon: <IconAudit /> },
+  { key: "settings", label: "Settings", href: "/settings", icon: <IconCpu /> },
 ];
 
-export function WorkspaceShell() {
+const ROUTE_BY_KEY: Record<NavKey, string> = {
+  command: "/",
+  intelligence: "/intelligence",
+  investigations: "/investigations",
+  exposure: "/exposure",
+  network: "/suppliers",
+  scenarios: "/scenarios",
+  decisions: "/decisions",
+  monitoring: "/monitoring",
+  reports: "/reports",
+  models: "/models",
+  agents: "/models",
+  audit: "/audit",
+  settings: "/settings",
+};
+
+export type WorkspaceViewKey = NavKey;
+
+export function WorkspaceShell({ initialView = "command" }: { initialView?: WorkspaceViewKey }) {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthState, setHealthState] = useState<"loading" | "ready" | "error">("loading");
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -84,7 +117,7 @@ export function WorkspaceShell() {
   const [tenantSlug, setTenantSlug] = useState("");
   const [displayName, setDisplayName] = useState("");
 
-  const [activeNav, setActiveNav] = useState<NavKey>("command");
+  const [activeNav, setActiveNav] = useState<NavKey>(initialView);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -188,13 +221,20 @@ export function WorkspaceShell() {
     try {
       await fn();
       await refreshWorkspace(user.role);
-      if (nextTab) setActiveNav(nextTab);
+      if (nextTab) navigateTo(nextTab);
     } catch (err) {
       setWorkspaceError(err instanceof Error ? err.message : "Operation failed.");
     } finally {
       setSubmitting(false);
     }
   }
+
+  const navigateTo = useCallback((tab: NavKey) => {
+    setActiveNav(tab);
+    if (typeof window !== "undefined") {
+      window.location.assign(ROUTE_BY_KEY[tab]);
+    }
+  }, []);
 
   if (authLoading) {
     return (
@@ -426,7 +466,9 @@ export function WorkspaceShell() {
                   ? pendingCount
                   : item.key === "investigations"
                     ? snapshot.investigations.length
-                    : 0;
+                    : item.key === "network"
+                      ? snapshot.suppliers.length
+                      : 0;
             const tone =
               item.key === "intelligence" && critCount > 0
                 ? "crit"
@@ -434,9 +476,9 @@ export function WorkspaceShell() {
                   ? "warn"
                   : "";
             return (
-              <button
+              <Link
                 key={item.key}
-                type="button"
+                href={item.href}
                 aria-current={activeNav === item.key ? "page" : undefined}
                 className={`nav-item ${activeNav === item.key ? "active" : ""}`}
                 onClick={() => {
@@ -451,7 +493,7 @@ export function WorkspaceShell() {
                     {count > 0 && <span className={`nav-badge ${tone}`}>{count}</span>}
                   </>
                 )}
-              </button>
+              </Link>
             );
           })}
         </nav>
@@ -556,7 +598,7 @@ export function WorkspaceShell() {
               health={health}
               submitting={submitting}
               canWrite={canWrite}
-              onNavigate={setActiveNav}
+              onNavigate={navigateTo}
               onSeedDemo={() => void runAndRefresh(seedSyntheticDemo)}
               onIngestSample={() => void runAndRefresh(ingestSampleEvent)}
               onInvestigate={(id) =>
@@ -584,7 +626,10 @@ export function WorkspaceShell() {
             <InvestigationWorkspaceView
               investigations={snapshot.investigations}
               events={snapshot.events}
-              onOpenDecisions={() => setActiveNav("decisions")}
+              onOpenDecisions={() => navigateTo("decisions")}
+              onReassess={
+                canWrite ? (id) => void runAndRefresh(() => reassessInvestigation(id)) : undefined
+              }
             />
           )}
 
@@ -621,13 +666,35 @@ export function WorkspaceShell() {
             />
           )}
 
-          {activeNav === "agents" && (
-            <AgentOperationsView
+          {activeNav === "exposure" && (
+            <BusinessExposureView events={snapshot.events} onError={setWorkspaceError} />
+          )}
+
+          {activeNav === "monitoring" && (
+            <MonitoringView canWrite={canWrite} onError={setWorkspaceError} />
+          )}
+
+          {activeNav === "reports" && (
+            <ReportsView canWrite={canWrite} onError={setWorkspaceError} />
+          )}
+
+          {(activeNav === "models" || activeNav === "agents") && (
+            <ModelsView
               investigations={snapshot.investigations}
               usage={snapshot.usage}
               models={snapshot.models}
+              canWrite={canWrite}
               canAdmin={canApprove}
               canPromote={canPromote}
+              onRefresh={async () => refreshWorkspace(user.role)}
+              onError={setWorkspaceError}
+            />
+          )}
+
+          {activeNav === "settings" && (
+            <SettingsView
+              canWrite={canWrite}
+              canAdmin={canApprove}
               onRefresh={() => refreshWorkspace(user.role)}
               onError={setWorkspaceError}
             />

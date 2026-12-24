@@ -153,6 +153,11 @@ export const eventSchema = z.object({
   retrieved_at: z.string(),
   is_synthetic: z.boolean(),
   deduplicated: z.boolean().optional(),
+  normalized_title: z.string().optional(),
+  language: z.string().optional(),
+  source_reliability: z.union([z.string(), z.number()]).nullable().optional(),
+  source_id: z.string().nullable().optional(),
+  source_url: z.string().nullable().optional(),
 });
 
 export const exposureSchema = z.object({
@@ -202,6 +207,12 @@ export const investigationSchema = z.object({
   trace_log: z.array(z.record(z.string(), z.unknown())),
   evidence: z.array(evidenceSchema),
   created_at: z.string(),
+  stage: z.string().optional(),
+  engine_mode: z.string().optional(),
+  heartbeat_at: z.string().nullable().optional(),
+  failure_reason: z.string().nullable().optional(),
+  stages_completed: z.array(z.string()).optional(),
+  resumed_from_checkpoint: z.boolean().optional(),
 });
 
 export const scenarioSchema = z.object({
@@ -366,7 +377,7 @@ async function parseError(response: Response): Promise<ApiClientError> {
 }
 
 async function apiRequest<T>(
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   schema: z.ZodType<T>,
   body?: unknown,
@@ -386,6 +397,9 @@ async function apiRequest<T>(
     });
     if (!response.ok) {
       throw await parseError(response);
+    }
+    if (response.status === 204) {
+      return undefined as T;
     }
     const raw: unknown = await response.json();
     return schema.parse(raw);
@@ -604,3 +618,398 @@ export const runSyntheticMlBaseline = () =>
 
 export const promoteMlModel = (modelId: string) =>
   apiRequest("POST", `/api/v1/models/${modelId}/promote`, modelSchema, {});
+
+// ---------------------------------------------------------------------------
+// v0.2 intelligence platform client (connectors, context/RAG, monitoring,
+// predictions, reports). All payloads are Zod-validated at runtime.
+// ---------------------------------------------------------------------------
+
+export const eventSourceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  source_type: z.string(),
+  endpoint_url: z.string().nullable(),
+  reliability_score: z.union([z.string(), z.number()]),
+  license_note: z.string(),
+  status: z.string(),
+  is_synthetic: z.boolean(),
+  last_polled_at: z.string().nullable(),
+  connector_config: z.record(z.string(), z.unknown()).optional(),
+  last_error: z.string().nullable().optional(),
+  consecutive_failures: z.number().optional(),
+});
+export type EventSourceRow = z.infer<typeof eventSourceSchema>;
+
+export const connectorRunSchema = z.object({
+  id: z.string(),
+  source_id: z.string(),
+  status: z.string(),
+  fetched_count: z.number(),
+  accepted_count: z.number(),
+  duplicate_count: z.number(),
+  error_count: z.number(),
+  errors: z.array(z.record(z.string(), z.unknown())),
+  correlation_id: z.string(),
+  started_at: z.string(),
+  finished_at: z.string().nullable(),
+});
+export type ConnectorRunRow = z.infer<typeof connectorRunSchema>;
+
+export const sourceSyncResponseSchema = z.object({
+  source: eventSourceSchema,
+  run: connectorRunSchema,
+  events: z.array(eventSchema),
+});
+
+export const relatedEventSchema = z.object({
+  event_id: z.string(),
+  title: z.string(),
+  category: z.string(),
+  severity: z.string(),
+  similarity: z.union([z.string(), z.number()]),
+  reasons: z.array(z.string()),
+  retrieved_at: z.string().nullable(),
+});
+export type RelatedEventRow = z.infer<typeof relatedEventSchema>;
+
+export const eventDetailSchema = z.object({
+  event: eventSchema,
+  sanitized_body: z.string(),
+  normalized_title: z.string(),
+  language: z.string(),
+  source_reliability: z.union([z.string(), z.number()]).nullable(),
+  external_id: z.string().nullable(),
+  extraction_metadata: z.record(z.string(), z.unknown()),
+  source_name: z.string().nullable(),
+  related_events: z.array(relatedEventSchema),
+});
+export type EventDetail = z.infer<typeof eventDetailSchema>;
+
+export const customerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  normalized_name: z.string(),
+  country_code: z.string().nullable(),
+  is_synthetic: z.boolean(),
+  created_at: z.string(),
+});
+export type CustomerRow = z.infer<typeof customerSchema>;
+
+export const warehouseSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  country_code: z.string().nullable(),
+  is_synthetic: z.boolean(),
+  created_at: z.string(),
+});
+export type WarehouseRow = z.infer<typeof warehouseSchema>;
+
+export const documentSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  doc_type: z.string(),
+  source_ref: z.string(),
+  version: z.number(),
+  chunk_count: z.number(),
+  embedding_model: z.string(),
+  metadata: z.record(z.string(), z.unknown()),
+  is_synthetic: z.boolean(),
+  created_at: z.string(),
+});
+export type DocumentRow = z.infer<typeof documentSchema>;
+
+export const documentSearchResponseSchema = z.object({
+  query: z.string(),
+  retrieval_mode: z.string(),
+  results: z.array(
+    z.object({
+      chunk_id: z.string(),
+      document_id: z.string(),
+      document_title: z.string(),
+      source_ref: z.string(),
+      chunk_index: z.number(),
+      excerpt: z.string(),
+      lexical_score: z.number(),
+      vector_score: z.number(),
+      combined_score: z.number(),
+    }),
+  ),
+});
+export type DocumentSearchResponse = z.infer<typeof documentSearchResponseSchema>;
+
+export const exposureOverviewSchema = z.object({
+  total_suppliers: z.number(),
+  total_open_po_count: z.number(),
+  total_open_po_value: z.union([z.string(), z.number()]).nullable(),
+  delayed_shipment_count: z.number(),
+  suppliers: z.array(
+    z.object({
+      supplier_id: z.string(),
+      supplier_name: z.string(),
+      country_code: z.string().nullable(),
+      criticality: z.string(),
+      substitutability: z.string(),
+      open_po_count: z.number(),
+      open_po_value: z.union([z.string(), z.number()]).nullable(),
+      active_shipment_count: z.number(),
+      delayed_shipment_count: z.number(),
+      lowest_coverage_days: z.union([z.string(), z.number()]).nullable(),
+      risk_flags: z.array(z.string()),
+    }),
+  ),
+  generated_at: z.string(),
+});
+export type ExposureOverview = z.infer<typeof exposureOverviewSchema>;
+
+export const exposureExplanationSchema = z.object({
+  event_id: z.string(),
+  event_title: z.string(),
+  overall_confidence: z.union([z.string(), z.number()]),
+  lineage_formula: z.string(),
+  matches: z.array(
+    z.object({
+      supplier_id: z.string(),
+      supplier_name: z.string(),
+      country_code: z.string().nullable(),
+      criticality: z.string(),
+      substitutability: z.string(),
+      exposure_type: z.string(),
+      confidence: z.union([z.string(), z.number()]),
+      reasons: z.array(z.string()),
+      open_po_count: z.number(),
+      open_po_value: z.union([z.string(), z.number()]).nullable(),
+      affected_sku_codes: z.array(z.string()),
+      active_contract_refs: z.array(z.string()),
+      customer_commitments_count: z.number(),
+      customer_commitments_quantity: z.union([z.string(), z.number()]).nullable(),
+    }),
+  ),
+  total_open_po_value: z.union([z.string(), z.number()]).nullable(),
+  total_customer_commitment_quantity: z.union([z.string(), z.number()]).nullable(),
+  gaps: z.array(
+    z.object({ entity_type: z.string(), entity_id: z.string(), missing_reason: z.string() }),
+  ),
+});
+export type ExposureExplanation = z.infer<typeof exposureExplanationSchema>;
+
+export const monitoringRuleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  rule_type: z.string(),
+  threshold: z.union([z.string(), z.number()]).nullable(),
+  severity: z.string(),
+  cooldown_seconds: z.number(),
+  params: z.record(z.string(), z.unknown()),
+  enabled: z.boolean(),
+  last_evaluated_at: z.string().nullable(),
+  last_triggered_at: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type MonitoringRuleRow = z.infer<typeof monitoringRuleSchema>;
+
+export const monitoringAlertSchema = z.object({
+  id: z.string(),
+  rule_id: z.string(),
+  rule_name: z.string(),
+  event_id: z.string().nullable(),
+  investigation_id: z.string().nullable(),
+  title: z.string(),
+  message: z.string(),
+  severity: z.string(),
+  status: z.string(),
+  dedup_key: z.string(),
+  triggered_at: z.string(),
+  acknowledged_at: z.string().nullable(),
+  resolved_at: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()),
+});
+export type MonitoringAlertRow = z.infer<typeof monitoringAlertSchema>;
+
+export const monitoringNotificationSchema = z.object({
+  id: z.string(),
+  alert_id: z.string(),
+  channel: z.string(),
+  recipient: z.string().nullable(),
+  status: z.string(),
+  payload: z.record(z.string(), z.unknown()),
+  error: z.string().nullable(),
+  created_at: z.string(),
+  sent_at: z.string().nullable(),
+});
+export type MonitoringNotificationRow = z.infer<typeof monitoringNotificationSchema>;
+
+export const monitoringEvaluateSchema = z.object({
+  evaluated_rules: z.number(),
+  triggered_alerts: z.number(),
+  suppressed_duplicates: z.number(),
+  alert_ids: z.array(z.string()),
+  evaluated_at: z.string(),
+});
+export type MonitoringEvaluateResult = z.infer<typeof monitoringEvaluateSchema>;
+
+export const predictionSchema = z.object({
+  id: z.string(),
+  model_version_id: z.string().nullable(),
+  model_name: z.string(),
+  model_version: z.string(),
+  target: z.string(),
+  entity_type: z.string(),
+  entity_id: z.string(),
+  predicted_probability: z.union([z.string(), z.number()]),
+  risk_category: z.string(),
+  features: z.record(z.string(), z.unknown()),
+  feature_version: z.string(),
+  horizon_days: z.number(),
+  validation_scope: z.string(),
+  limitations: z.array(z.string()),
+  created_at: z.string(),
+});
+export type PredictionRow = z.infer<typeof predictionSchema>;
+
+export const reportCatalogSchema = z.object({
+  reports: z.array(
+    z.object({
+      key: z.string(),
+      title: z.string(),
+      description: z.string(),
+      columns: z.array(z.string()),
+    }),
+  ),
+});
+export type ReportCatalogItem = z.infer<typeof reportCatalogSchema.shape.reports.element>;
+
+export const reportResponseSchema = z.object({
+  report_type: z.string(),
+  title: z.string(),
+  generated_at: z.string(),
+  tenant_id: z.string(),
+  data_scope: z.string(),
+  columns: z.array(z.string()),
+  rows: z.array(z.record(z.string(), z.unknown())),
+  row_count: z.number(),
+  lineage: z.record(z.string(), z.unknown()),
+  limitations: z.array(z.string()),
+});
+export type ReportResponse = z.infer<typeof reportResponseSchema>;
+
+export const fetchEventSources = () =>
+  apiRequest("GET", "/api/v1/sources", z.array(eventSourceSchema));
+
+export const createEventSource = (input: {
+  name: string;
+  source_type: "http_json" | "rss" | "gdelt" | "manual" | "synthetic";
+  endpoint_url?: string | null;
+  reliability_score?: string;
+  is_synthetic: boolean;
+}) => apiRequest("POST", "/api/v1/sources", eventSourceSchema, input);
+
+export const syncEventSource = (sourceId: string, limit = 25) =>
+  apiRequest("POST", `/api/v1/sources/${sourceId}/sync`, sourceSyncResponseSchema, { limit });
+
+export const fetchSourceRuns = (sourceId: string) =>
+  apiRequest("GET", `/api/v1/sources/${sourceId}/runs`, z.array(connectorRunSchema));
+
+export const fetchEventDetail = (eventId: string) =>
+  apiRequest("GET", `/api/v1/events/${eventId}`, eventDetailSchema);
+
+export const fetchRelatedEvents = (eventId: string) =>
+  apiRequest("GET", `/api/v1/events/${eventId}/related`, z.array(relatedEventSchema));
+
+export const fetchCustomers = () => apiRequest("GET", "/api/v1/customers", z.array(customerSchema));
+
+export const createCustomer = (input: { name: string; country_code?: string | null }) =>
+  apiRequest("POST", "/api/v1/customers", customerSchema, input);
+
+export const fetchWarehouses = () =>
+  apiRequest("GET", "/api/v1/warehouses", z.array(warehouseSchema));
+
+export const fetchDocuments = () => apiRequest("GET", "/api/v1/documents", z.array(documentSchema));
+
+export const createDocument = (input: {
+  title: string;
+  doc_type: string;
+  source_ref: string;
+  content: string;
+  is_synthetic: boolean;
+}) => apiRequest("POST", "/api/v1/documents", documentSchema, input);
+
+export const deleteDocument = (documentId: string) =>
+  apiRequest("DELETE", `/api/v1/documents/${documentId}`, z.unknown());
+
+export const searchDocuments = (query: string, topK = 5) =>
+  apiRequest("POST", "/api/v1/documents/search", documentSearchResponseSchema, {
+    query,
+    top_k: topK,
+  });
+
+export const fetchExposureOverview = () =>
+  apiRequest("GET", "/api/v1/exposure/overview", exposureOverviewSchema);
+
+export const fetchExposureExplanation = (eventId: string) =>
+  apiRequest("GET", `/api/v1/exposure/events/${eventId}/explain`, exposureExplanationSchema);
+
+export const seedIntelligenceDemo = () =>
+  apiRequest(
+    "POST",
+    "/api/v1/imports/seed-intelligence-demo",
+    z.record(z.string(), z.unknown()),
+    {},
+  );
+
+export const fetchMonitoringRules = () =>
+  apiRequest("GET", "/api/v1/monitoring/rules", z.array(monitoringRuleSchema));
+
+export const fetchMonitoringAlerts = () =>
+  apiRequest("GET", "/api/v1/monitoring/alerts", z.array(monitoringAlertSchema));
+
+export const fetchMonitoringNotifications = () =>
+  apiRequest("GET", "/api/v1/monitoring/notifications", z.array(monitoringNotificationSchema));
+
+export const evaluateMonitoring = (eventId?: string | null) =>
+  apiRequest("POST", "/api/v1/monitoring/evaluate", monitoringEvaluateSchema, {
+    event_id: eventId ?? null,
+  });
+
+export const acknowledgeAlert = (alertId: string) =>
+  apiRequest("POST", `/api/v1/monitoring/alerts/${alertId}/acknowledge`, monitoringAlertSchema, {});
+
+export const resolveAlert = (alertId: string) =>
+  apiRequest("POST", `/api/v1/monitoring/alerts/${alertId}/resolve`, monitoringAlertSchema, {});
+
+export const fetchPredictions = () =>
+  apiRequest("GET", "/api/v1/predictions", z.array(predictionSchema));
+
+export const createPrediction = (input: {
+  entity_type: "supplier" | "sku" | "purchase_order";
+  entity_id: string;
+  lead_time_days: number;
+  on_time_rate: number;
+  active_disruption: boolean;
+  horizon_days: number;
+}) => apiRequest("POST", "/api/v1/predictions", predictionSchema, input);
+
+export const fetchReportCatalog = () =>
+  apiRequest("GET", "/api/v1/reports/catalog", reportCatalogSchema);
+
+export const fetchReport = (reportKey: string) =>
+  apiRequest("GET", `/api/v1/reports/${reportKey}`, reportResponseSchema);
+
+export async function downloadReportCsv(reportKey: string): Promise<Blob> {
+  const root = getWebEnv().apiBaseUrl;
+  const response = await fetch(`${root}/api/v1/reports/${reportKey}/csv`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw await parseError(response);
+  }
+  return response.blob();
+}
+
+export const reassessInvestigation = (investigationId: string, reason = "ui_reassessment") =>
+  apiRequest("POST", `/api/v1/investigations/${investigationId}/reassess`, investigationSchema, {
+    reason,
+  });
