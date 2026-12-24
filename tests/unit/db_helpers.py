@@ -5,10 +5,12 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from tradeshock_database.lifecycle_models import (
+    ActionDispatchModel,  # noqa: F401
     ActionRequestModel,  # noqa: F401
     ConnectorRunModel,  # noqa: F401
     DocumentChunkModel,  # noqa: F401
     DocumentModel,  # noqa: F401
+    EventCorroborationModel,  # noqa: F401
     EventModel,  # noqa: F401
     EventSourceModel,  # noqa: F401
     EvidenceItemModel,  # noqa: F401

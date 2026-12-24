@@ -51,6 +51,12 @@ class EventSourceModel(Base):
     )
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    poll_interval_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    next_poll_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    poll_lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    poll_lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -80,6 +86,8 @@ class ConnectorRunModel(Base):
     errors_json: Mapped[list[dict[str, Any]]] = mapped_column(
         "errors", JsonPayload, nullable=False, default=list
     )
+    trigger_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    corroborated_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     correlation_id: Mapped[str] = mapped_column(String(128), nullable=False)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -136,6 +144,49 @@ class EventModel(Base):
         JsonPayload, nullable=False, default=dict
     )
     external_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    corroboration_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="single_source"
+    )
+    independent_source_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    corroboration_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class EventCorroborationModel(Base):
+    """Independent publication observation supporting a canonical event."""
+
+    __tablename__ = "event_corroborations"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "event_id",
+            "source_key",
+            name="uq_event_corroborations_tenant_event_source",
+        ),
+        Index("ix_event_corroborations_event", "tenant_id", "event_id"),
+        {"schema": "events"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    event_id: Mapped[UUID] = mapped_column(
+        ForeignKey("events.events.id", ondelete="CASCADE"), nullable=False
+    )
+    source_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("sources.event_sources.id", ondelete="SET NULL"), nullable=True
+    )
+    source_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    observed_title: Mapped[str] = mapped_column(String(300), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reliability_score: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    similarity_score: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False)
+    match_kind: Mapped[str] = mapped_column(String(24), nullable=False, default="origin")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -204,6 +255,7 @@ class DocumentModel(Base):
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    embedding_model: Mapped[str] = mapped_column(String(64), nullable=False, default="hash-bow-v1")
     doc_metadata: Mapped[dict[str, Any]] = mapped_column(
         "metadata", JsonPayload, nullable=False, default=dict
     )
@@ -366,6 +418,51 @@ class ActionRequestModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class ActionDispatchModel(Base):
+    """Idempotent outbound HTTP dispatch record for an approved action."""
+
+    __tablename__ = "action_dispatches"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_action_dispatches_tenant_idem"),
+        CheckConstraint(
+            "status IN ('pending','dispatching','sent','verified','failed')",
+            name="ck_action_dispatches_status",
+        ),
+        Index("ix_action_dispatches_tenant_action", "tenant_id", "action_id"),
+        Index("ix_action_dispatches_status", "status"),
+        {"schema": "actions"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    action_id: Mapped[UUID] = mapped_column(
+        ForeignKey("actions.action_requests.id", ondelete="CASCADE"), nullable=False
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    target_url: Mapped[str] = mapped_column(Text, nullable=False)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    receipt_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    response_json: Mapped[dict[str, Any]] = mapped_column(JsonPayload, nullable=False, default=dict)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MLModelVersionModel(Base):

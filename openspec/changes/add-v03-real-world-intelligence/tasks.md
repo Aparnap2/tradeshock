@@ -4,9 +4,9 @@
 - [ ] Baseline checklist + OpenSpec change validated
 
 ## M1 Schema 0007 + RLS
-- [ ] Migration 0007 (corroborations, event fields, polling/leases, run provenance, document embedding model, action dispatches)
-- [ ] ORM models + SQLite registration; RLS on new tables
-- [ ] PG16 upgrade/downgrade/upgrade
+- [x] Migration 0007 (corroborations, event fields, polling/leases, run provenance, document embedding model, action dispatches)
+- [x] ORM models + SQLite registration; RLS on new tables
+- [x] PG16 upgrade/downgrade/upgrade
 
 ## M2 Semantic embeddings
 - [ ] fastembed local backend + hash/provider backends + settings

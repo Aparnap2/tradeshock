@@ -26,10 +26,10 @@ real and exercised.
 - [x] Feasibility probes: PG16 up, HF/model download, provider network, fastembed install
 
 ## M1 Schema 0007 + RLS
-- [ ] Migration 0007: corroborations table, event corroboration columns, source polling/lease columns, connector run trigger/corroborated counts, document embedding_model, action_dispatches table
-- [ ] ORM models + SQLite helper registration
-- [ ] RLS policies on all new tenant tables
-- [ ] PG16 upgrade/downgrade/upgrade verification
+- [x] Migration 0007: corroborations table, event corroboration columns, source polling/lease columns, connector run trigger/corroborated counts, document embedding_model, action_dispatches table
+- [x] ORM models + SQLite helper registration
+- [x] RLS policies on all new tenant tables
+- [x] PG16 upgrade/downgrade/upgrade verification
 
 ## M2 Semantic embeddings
 - [ ] Local fastembed backend (`bge-small-en-v1.5`, 384-dim) + hash fallback + provider option
