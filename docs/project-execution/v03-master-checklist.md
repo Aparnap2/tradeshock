@@ -32,10 +32,10 @@ real and exercised.
 - [x] PG16 upgrade/downgrade/upgrade verification
 
 ## M2 Semantic embeddings
-- [ ] Local fastembed backend (`bge-small-en-v1.5`, 384-dim) + hash fallback + provider option
-- [ ] pgvector ingestion/search uses active model; lazy backfill + reindex CLI
-- [ ] Domain retrieval supports precomputed query embedding
-- [ ] Unit tests (fake embedder) + PG16 integration test with real model
+- [x] Local fastembed backend (`bge-small-en-v1.5`, 384-dim) + hash fallback + provider option
+- [x] pgvector ingestion/search uses active model; lazy backfill + reindex CLI
+- [x] Domain retrieval supports precomputed query embedding
+- [x] Unit tests (fake embedder) + PG16 integration test with real model
 
 ## M3 Cross-source corroboration & reliability
 - [ ] Source-key by independent publication domain / source id

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 EMBEDDING_DIM = 384
 EMBEDDING_MODEL_NAME = "hash-bow-v1"
+SEMANTIC_EMBEDDING_MODEL_NAME = "BAAI/bge-small-en-v1.5"
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _TOKEN_RE = re.compile(r"[a-zA-Z0-9]{2,}")
@@ -206,19 +207,27 @@ def retrieve_chunks(
     *,
     top_k: int = 5,
     min_score: float = 0.05,
+    query_embedding: Sequence[float] | None = None,
 ) -> list[RetrievedChunk]:
-    """Rank chunks with hybrid lexical + deterministic hash-embedding similarity."""
+    """Rank chunks with hybrid lexical + vector similarity.
+
+    When ``query_embedding`` is omitted a deterministic ``hash-bow-v1`` embedding is
+    used for offline/unit compatibility; callers with a semantic backend should pass
+    the matching model's query vector explicitly.
+    """
     if not chunks:
         return []
     q_lex_tokens = set(tokenize(query))
-    query_embedding = hash_embedding(query) if q_lex_tokens else None
+    resolved_query_embedding: Sequence[float] | None = query_embedding
+    if resolved_query_embedding is None and q_lex_tokens:
+        resolved_query_embedding = hash_embedding(query)
     ranked: list[RetrievedChunk] = []
     for chunk in chunks:
         c_tokens = set(tokenize(chunk.content))
         lex = (len(q_lex_tokens & c_tokens) / len(q_lex_tokens)) if q_lex_tokens else 0.0
         vec_score = 0.0
-        if query_embedding is not None and chunk.embedding is not None:
-            vec_score = max(0.0, cosine_similarity(query_embedding, chunk.embedding))
+        if resolved_query_embedding is not None and chunk.embedding is not None:
+            vec_score = max(0.0, cosine_similarity(resolved_query_embedding, chunk.embedding))
         combined = (0.65 * lex) + (0.35 * vec_score)
         if combined < min_score:
             continue

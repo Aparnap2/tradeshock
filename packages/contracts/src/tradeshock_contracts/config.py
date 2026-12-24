@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -70,9 +71,12 @@ class AppSettings(BaseSettings):
     agent_live_llm_enabled: bool = False
     monitoring_email_enabled: bool = False
 
+    embedding_backend: Literal["hash", "local", "provider"] = "local"
     embedding_base_url: str | None = None
     embedding_api_key: SecretStr | None = None
     embedding_model: str | None = None
+    local_embedding_model: str = Field(default="BAAI/bge-small-en-v1.5", min_length=1)
+    embedding_cache_dir: str | None = None
 
     otel_exporter_otlp_endpoint: str | None = None
     otel_console_export: bool = False
@@ -113,14 +117,28 @@ class AppSettings(BaseSettings):
         return cleaned.rstrip("/")
 
     @field_validator(
-        "llm_model",
-        "embedding_model",
-        "groq_fallback_model",
-        "groq_secondary_fallback_model",
+        "llm_model", "embedding_model", "groq_fallback_model", "groq_secondary_fallback_model"
     )
     @classmethod
     def normalize_optional_model(cls, value: str | None) -> str | None:
         """Convert empty model strings to None."""
+        if value is None or not value.strip():
+            return None
+        return value.strip()
+
+    @field_validator("local_embedding_model")
+    @classmethod
+    def normalize_local_embedding_model(cls, value: str) -> str:
+        """Strip whitespace and reject an empty local embedding model name."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("LOCAL_EMBEDDING_MODEL must be non-empty.")
+        return cleaned
+
+    @field_validator("embedding_cache_dir")
+    @classmethod
+    def normalize_embedding_cache_dir(cls, value: str | None) -> str | None:
+        """Convert a blank cache directory to None."""
         if value is None or not value.strip():
             return None
         return value.strip()

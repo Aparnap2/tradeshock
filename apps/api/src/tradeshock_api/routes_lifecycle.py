@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tradeshock_agent_runtime.embeddings import EmbeddingBackend
 from tradeshock_agent_runtime.fallback import build_llm_provider_from_settings
 from tradeshock_agent_runtime.investigation_graph import (
     GroundedClaim,
@@ -23,7 +24,13 @@ from tradeshock_agent_runtime.investigation_graph import (
     verify_claim_citations,
 )
 from tradeshock_agent_runtime.postgres_checkpointer import PostgresCheckpointSaver
-from tradeshock_api.deps import get_auth_context, get_db_session, get_settings, require_min_role
+from tradeshock_api.deps import (
+    get_auth_context,
+    get_db_session,
+    get_embedding_backend,
+    get_settings,
+    require_min_role,
+)
 from tradeshock_api.observability import get_logger
 from tradeshock_api.serializers import event_to_response, source_to_response
 from tradeshock_api.services_exposure import collect_sku_inputs, compute_exposure
@@ -430,6 +437,7 @@ async def _attach_document_citations(
     inv: InvestigationModel,
     ev: EventModel,
     evidence_items: list[EvidenceItemModel],
+    embedding_backend: EmbeddingBackend,
     *,
     max_new: int = 2,
 ) -> int:
@@ -441,13 +449,16 @@ async def _attach_document_citations(
         doc_type="event_report",
         source_ref=f"event:{ev.id}",
         content=ev.sanitized_body or ev.title,
+        embedding_backend=embedding_backend,
         metadata={"event_id": str(ev.id), "category": ev.category, "severity": ev.severity},
         is_synthetic=ev.is_synthetic,
     )
     rag_query = " ".join(
         part for part in [ev.title, ev.category, ev.severity, *list(ev.keywords)] if part
     )
-    ranked_chunks = await retrieve_all_ranked(session, tenant_id, query=rag_query, top_k=6)
+    ranked_chunks = await retrieve_all_ranked(
+        session, tenant_id, query=rag_query, embedding_backend=embedding_backend, top_k=6
+    )
     existing_keys = {
         (e.document_id, e.chunk_id)
         for e in evidence_items
@@ -754,6 +765,7 @@ async def create_investigation(
     ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
     settings: Annotated[AppSettings, Depends(get_settings)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    embedding_backend: Annotated[EmbeddingBackend, Depends(get_embedding_backend)],
 ) -> InvestigationResponse:
     ev = (
         await session.execute(
@@ -811,7 +823,9 @@ async def create_investigation(
         session.add(conflict_item)
         evidence_items.append(conflict_item)
 
-    await _attach_document_citations(session, ctx.tenant_id, inv, ev, evidence_items)
+    await _attach_document_citations(
+        session, ctx.tenant_id, inv, ev, evidence_items, embedding_backend
+    )
 
     # Persist the investigation in a durable "running" stage before graph execution.
     inv.stage = "running"
@@ -892,6 +906,7 @@ async def reassess_investigation(
     ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
     settings: Annotated[AppSettings, Depends(get_settings)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    embedding_backend: Annotated[EmbeddingBackend, Depends(get_embedding_backend)],
     body: InvestigationReassessRequest | None = None,
 ) -> InvestigationResponse:
     """Resume an investigation from durable checkpoint with refreshed exposure and evidence."""
@@ -951,7 +966,9 @@ async def reassess_investigation(
         session.add(ev_item)
         evidence_items.append(ev_item)
         await session.flush()
-    await _attach_document_citations(session, ctx.tenant_id, inv, ev, evidence_items)
+    await _attach_document_citations(
+        session, ctx.tenant_id, inv, ev, evidence_items, embedding_backend
+    )
     await session.commit()
 
     try:

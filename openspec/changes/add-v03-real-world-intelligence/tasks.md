@@ -9,9 +9,9 @@
 - [x] PG16 upgrade/downgrade/upgrade
 
 ## M2 Semantic embeddings
-- [ ] fastembed local backend + hash/provider backends + settings
-- [ ] pgvector ingest/search active model, lazy backfill, reindex CLI
-- [ ] Unit + PG16 real-model integration tests
+- [x] fastembed local backend + hash/provider backends + settings
+- [x] pgvector ingest/search active model, lazy backfill, reindex CLI
+- [x] Unit + PG16 real-model integration tests
 
 ## M3 Cross-source corroboration & reliability
 - [ ] Source-key independence + near-duplicate clustering + confidence/status

@@ -31,6 +31,7 @@ def _pg_settings() -> AppSettings:
     assert PG_URL is not None
     return AppSettings(
         environment=Environment.TEST,
+        embedding_backend="hash",
         database_url=PG_URL,
         session_secret="stress-test-session-secret-at-least-32-chars-000",  # type: ignore[arg-type]
         argon2_time_cost=1,

@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tradeshock_agent_runtime.embeddings import build_embedding_backend
 from tradeshock_api.auth import LocalAuthProvider
 from tradeshock_api.deps import (
     get_auth_context,
@@ -308,6 +309,7 @@ def create_app(
     )
     application.state.settings = cfg
     application.state.db_handle = handle
+    application.state.embedding_backend = build_embedding_backend(cfg)
 
     application.add_middleware(
         CORSMiddleware,

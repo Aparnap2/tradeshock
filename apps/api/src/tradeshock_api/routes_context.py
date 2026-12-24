@@ -11,7 +11,13 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tradeshock_api.deps import get_auth_context, get_db_session, require_min_role
+from tradeshock_agent_runtime.embeddings import EmbeddingBackend
+from tradeshock_api.deps import (
+    get_auth_context,
+    get_db_session,
+    get_embedding_backend,
+    require_min_role,
+)
 from tradeshock_api.services_exposure import explain_event_exposure, exposure_overview
 from tradeshock_api.services_rag import (
     delete_document,
@@ -407,6 +413,7 @@ async def create_document(
     body: DocumentCreateRequest,
     ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    embedding_backend: Annotated[EmbeddingBackend, Depends(get_embedding_backend)],
 ) -> DocumentResponse:
     try:
         doc, created = await ingest_document(
@@ -416,6 +423,7 @@ async def create_document(
             doc_type=body.doc_type,
             source_ref=body.source_ref,
             content=body.content,
+            embedding_backend=embedding_backend,
             metadata=body.metadata,
             is_synthetic=body.is_synthetic,
         )
@@ -460,8 +468,18 @@ async def search_tenant_documents(
     body: DocumentSearchRequest,
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    embedding_backend: Annotated[EmbeddingBackend, Depends(get_embedding_backend)],
 ) -> DocumentSearchResponse:
-    return await search_documents(session, ctx.tenant_id, query=body.query, top_k=body.top_k)
+    result = await search_documents(
+        session,
+        ctx.tenant_id,
+        query=body.query,
+        embedding_backend=embedding_backend,
+        top_k=body.top_k,
+    )
+    # Persist any lazy embedding backfill performed for a stale model.
+    await session.commit()
+    return result
 
 
 # --- Exposure overview & explanation ---
@@ -501,6 +519,7 @@ async def get_event_exposure_explanation(
 async def seed_intelligence_demo(
     ctx: Annotated[AuthContext, Depends(require_min_role(Role.ADMIN))],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    embedding_backend: Annotated[EmbeddingBackend, Depends(get_embedding_backend)],
 ) -> ContextSeedResponse:
     """Seed deterministic synthetic business-context and evidence fixtures."""
     supply_repo = SupplyChainRepository(session, ctx.tenant_id)
@@ -693,6 +712,7 @@ async def seed_intelligence_demo(
             doc_type=doc_type,
             source_ref=source_ref,
             content=content,
+            embedding_backend=embedding_backend,
             metadata={"demo": "synthetic_intelligence", "source_ref": source_ref},
             is_synthetic=True,
         )

@@ -53,6 +53,7 @@ def _cfg() -> AppSettings:
     return AppSettings(
         environment=Environment.TEST,
         database_url="sqlite+aiosqlite:///:memory:",
+        embedding_backend="hash",
         session_secret="test-secret-value-at-least-32-characters-long",  # type: ignore[arg-type]
         argon2_time_cost=1,
         argon2_memory_cost_kib=8192,
@@ -535,6 +536,7 @@ async def test_context_seed_documents_search_exposure_and_tenancy() -> None:
             }
             doc1 = await client.post("/api/v1/documents", headers=hdr_a, json=doc_payload)
             assert doc1.status_code == 201, doc1.text
+            assert doc1.json()["embedding_model"] == "hash-bow-v1"
             doc2 = await client.post("/api/v1/documents", headers=hdr_a, json=doc_payload)
             assert doc2.json()["id"] == doc1.json()["id"]  # idempotent by content hash
 
@@ -545,6 +547,7 @@ async def test_context_seed_documents_search_exposure_and_tenancy() -> None:
             )
             assert search.status_code == 200
             assert search.json()["results"], search.text
+            assert search.json()["retrieval_mode"] == "hybrid_lexical_plus_hash-bow-v1"
 
             # Tenant B sees none of A's documents.
             docs_b = await client.get("/api/v1/documents", headers=hdr_b)
