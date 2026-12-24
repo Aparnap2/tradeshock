@@ -91,6 +91,7 @@ markers = [
 ]
 
 [tool.coverage.run]
+core = "sysmon"
 source = [
     "packages/domain/src",
     "packages/contracts/src",

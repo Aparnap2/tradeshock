@@ -6,7 +6,7 @@
 
 An open-source, self-hostable, event-driven B2B decision intelligence platform that monitors supply-chain disruptions, maps exposure to real business context, investigates with bounded evidence-backed workflows, calculates financial impact deterministically, recommends mitigations, enforces human approval, and verifies outcomes.
 
-[![Release](https://img.shields.io/badge/version-0.1.0-0f4c81?style=flat-square)](docs/RELEASE_NOTES.md)
+[![Release](https://img.shields.io/badge/version-0.2.0-0f4c81?style=flat-square)](docs/RELEASE_NOTES.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0f6838?style=flat-square)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-3776ab?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Next.js 15](https://img.shields.io/badge/next.js-15-000000?style=flat-square&logo=next.js&logoColor=white)](apps/web/package.json)
@@ -106,6 +106,26 @@ flowchart TD
 - **Five governing principles:** Context before intelligence · Evidence before conclusions · Deterministic calculations before LLM numbers · Autonomy within boundaries · Recovery before perfection.
 
 ---
+
+## What's New in v0.2 — Supply Chain Decision Intelligence
+
+_Twelve routed surfaces, live screenshots (desktop + mobile) captured against the real API + PostgreSQL 16 stack with a seeded synthetic tenant._
+
+| Command Center | Global Intelligence | Investigations | Business Exposure |
+| --- | --- | --- | --- |
+| ![Command Center](docs/assets/screenshots/v02/desktop/command-center.png) | ![Global Intelligence](docs/assets/screenshots/v02/desktop/global-intelligence.png) | ![Investigations](docs/assets/screenshots/v02/desktop/investigations.png) | ![Business Exposure](docs/assets/screenshots/v02/desktop/business-exposure.png) |
+
+| Suppliers | Scenarios & Forecasts | Decision Workspace | Monitoring & Alerts |
+| --- | --- | --- | --- |
+| ![Suppliers](docs/assets/screenshots/v02/desktop/suppliers.png) | ![Scenarios](docs/assets/screenshots/v02/desktop/scenarios.png) | ![Decisions](docs/assets/screenshots/v02/desktop/decisions.png) | ![Monitoring](docs/assets/screenshots/v02/desktop/monitoring.png) |
+
+| Reports | Models & Evaluation | Audit & Governance | Settings (Connectors + RAG) |
+| --- | --- | --- | --- |
+| ![Reports](docs/assets/screenshots/v02/desktop/reports.png) | ![Models](docs/assets/screenshots/v02/desktop/models.png) | ![Audit](docs/assets/screenshots/v02/desktop/audit.png) | ![Settings](docs/assets/screenshots/v02/desktop/settings.png) |
+
+Mobile captures (390×844, 0px horizontal overflow measured on all routes): `docs/assets/screenshots/v02/mobile/`.
+
+**v0.2 capabilities:** connector framework (RSS/JSON/GDELT/synthetic) with SSRF-guarded fetching and persisted runs · business-context engine (customers, commitments, contracts, warehouses) with exposure explanation lineage · tenant RAG over pgvector (deterministic `hash-bow-v1` embeddings) · 6-stage bounded investigation graph with durable checkpoint resume and reassessment · opt-in live LLM with citation-verified deterministic fallback (default off) · proactive monitoring with dedup/cooldown alerts · persisted ML predictions (`synthetic_validation_only`) · 8 governed reports with audited, formula-safe CSV. Details: `docs/architecture/*-v02*`, `docs/project-execution/v02-verification-report.md`.
 
 ## Key Capabilities (v0.1.0)
 

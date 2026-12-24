@@ -54,9 +54,7 @@ async def test_pgvector_embeddings_stored_and_checkpoint_resume() -> None:
     db = create_database_handle(cfg.async_database_url, connect_timeout_seconds=5.0)
     try:
         app = create_app(settings=cfg, db_handle=db)
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             hdr = await _register(client)
             assert (
                 await client.post("/api/v1/imports/seed-intelligence-demo", headers=hdr)

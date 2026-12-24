@@ -57,15 +57,15 @@ Authoritative checklist for the v0.2 Supply Chain Decision Intelligence evolutio
 - [x] M7-03 Tests incl. tenant isolation
 
 ## M8 — Frontend (12 surfaces)
-- [ ] M8-01 Routed shell: `/`, `/intelligence`, `/investigations`, `/exposure`, `/suppliers`, `/scenarios`, `/decisions`, `/monitoring`, `/reports`, `/models`, `/audit`, `/settings`
-- [ ] M8-02 Zod API client for all new endpoints
-- [ ] M8-03 Business Exposure, Monitoring & Alerts, Reports, Settings views; updated navigation/labels
-- [ ] M8-04 Responsive styles (desktop + mobile, 0 horizontal overflow)
-- [ ] M8-05 `pnpm format:check`, lint, typecheck, test, build
+- [x] M8-01 Routed shell: `/`, `/intelligence`, `/investigations`, `/exposure`, `/suppliers`, `/scenarios`, `/decisions`, `/monitoring`, `/reports`, `/models`, `/audit`, `/settings`
+- [x] M8-02 Zod API client for all new endpoints
+- [x] M8-03 Business Exposure, Monitoring & Alerts, Reports, Settings views; updated navigation/labels
+- [x] M8-04 Responsive styles (desktop + mobile, 0 horizontal overflow)
+- [x] M8-05 `pnpm format:check`, lint, typecheck, test, build
 
 ## M9 — Verification, docs, delivery
-- [ ] M9-01 Full backend gates (ruff, mypy, unit, PG integration/adversarial)
-- [ ] M9-02 OpenSpec change proposal(s) validated `--strict --all`
-- [ ] M9-03 Required v0.2 docs (architecture, security, operations, testing, reports) + README/release notes
-- [ ] M9-04 Live E2E demo + screenshots across 12 surfaces (desktop + mobile) + GIF/video
-- [ ] M9-05 Secret scan and final verification report
+- [x] M9-01 Full backend gates (ruff, mypy, unit, PG integration/adversarial)
+- [x] M9-02 OpenSpec change proposal(s) validated `--strict --all`
+- [x] M9-03 Required v0.2 docs (architecture, security, operations, testing, reports) + README/release notes
+- [x] M9-04 Live E2E demo + screenshots across 12 surfaces (desktop + mobile) + GIF/video
+- [x] M9-05 Secret scan and final verification report

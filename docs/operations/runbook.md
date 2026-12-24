@@ -26,3 +26,34 @@ uv run alembic -c packages/database/alembic.ini downgrade -1
 3. Inspect `audit.audit_events` for `action.policy_denied`, `auth.access_denied`, or failed executions.
 4. For bad deployments: roll back application image first, then roll back Alembic revision only if backwards-incompatible.
 5. For suspected credential compromise: rotate `SESSION_SECRET` and revoke affected `identity.sessions` rows.
+
+## v0.2 operations
+
+### Start the stack
+```bash
+DB_PORT=5439 ./scripts/start-db.sh          # pgvector/pgvector:pg16
+DATABASE_URL=postgresql+psycopg://tradeshock:<pw>@127.0.0.1:5439/tradeshock \
+  uv run --no-sync alembic -c packages/database/alembic.ini upgrade head
+DATABASE_URL=... uv run --no-sync uvicorn tradeshock_api.main:app --port 8000
+pnpm --filter @tradeshock/web build && pnpm --filter @tradeshock/web start
+```
+
+### Connector failures
+`sources.status=degraded` + `consecutive_failures` + `last_error`, and a
+`failed` row in `sources.connector_runs` with `errors_json`. Check
+`GET /sources/{id}/runs`. Common causes: DNS/TLS failure, HTTP 4xx/5xx after
+retries, response >2 MB, invalid payload. Fix the endpoint or disable the source;
+successful sync resets the counters.
+
+### Monitoring evaluation (scheduled)
+Point cron/a worker at `POST /api/v1/monitoring/evaluate` (analyst token) every
+N minutes; event-driven evaluation already covers ingest/sync/reassess paths.
+
+### Live LLM (optional)
+Set `AGENT_LIVE_LLM_ENABLED=true` plus provider env (`LLM_*` / `GROQ_*` /
+`OPENROUTER_API_KEY`). Default remains deterministic `MOCK_LLM`. Watch
+`GET /usage` and investigation `engine_mode`/`failure_reason` after enabling.
+
+### Health
+`GET /health/live` (process), `GET /health/ready` (DB SELECT 1 with latency).
+Correlation IDs are echoed in `X-Correlation-ID` and stored on audit/usage rows.
