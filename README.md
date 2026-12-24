@@ -2,7 +2,7 @@
 
 # TradeShock
 
-**Open-source reference implementation — Proactive Supply Chain Intelligence & Decision Automation**
+**Open-source product direction — Supply Chain Disruption Intelligence & Response**
 
 An event-driven, context-aware intelligence system that monitors external disruptions, connects them to internal business data, calculates operational and financial exposure deterministically, investigates evidence, recommends mitigations, enforces human approval, and verifies executed actions.
 
@@ -13,11 +13,32 @@ An event-driven, context-aware intelligence system that monitors external disrup
 [![OpenSpec](https://img.shields.io/badge/OpenSpec-15%2F15%20strict%20valid-0f6838?style=flat-square)](openspec/)
 [![Prod CVEs](https://img.shields.io/badge/pip--audit%20%26%20pnpm%20audit-0%20vulns-0f6838?style=flat-square)](docs/project-execution/v03-hardening-evidence.json)
 
-[Live Walkthrough](#-see-it-in-action) · [Five Capabilities](#-what-this-demonstrates) · [Architecture](#-architecture) · [Case Study](docs/CASE_STUDY.md) · [Quick Start](#-quick-start-local-low-ram) · [Hire / Custom Build](docs/COMMERCIAL.md)
+[Product Definition](#-product-definition) · [Live Walkthrough](#-see-it-in-action) · [Five Capabilities](#-what-this-demonstrates) · [Architecture](#-architecture) · [Case Study](docs/CASE_STUDY.md) · [Quick Start](#-quick-start-local-low-ram) · [Hire / Custom Build](docs/COMMERCIAL.md)
 
 </div>
 
 > **Status:** **Verified development release candidate (`v0.3-rc`)** on `feat/v03-real-world-intelligence`. External feeds (`gcaptain.com`, `feeds.bbci.co.uk`, `data.gdeltproject.org`), local semantic embeddings (`BAAI/bge-small-en-v1.5`), live grounded LLM synthesis, PostgreSQL 16 + RLS, and persistent HTTP receiver read-back are exercised for real. Internal suppliers/POs/contracts are explicitly labelled **`synthetic_validation_only`** fixtures — no real supplier is ever contacted.
+
+---
+
+## Product Definition
+
+TradeShock is a practical supply-chain disruption intelligence and response product, not a generic supply-chain dashboard, an autonomous agent framework, or an enterprise architecture experiment. Core promise: *Know what changed, what it affects, what it might cost, and what to do next.*
+
+Six capabilities:
+
+1. **Monitor** — geopolitical developments, trade restrictions, maritime disruptions, weather events, supplier-related news (event-driven ingestion).
+2. **Understand exposure** — connect events to suppliers, purchase orders, products, warehouses, contracts, dependencies (contextual data intelligence).
+3. **Investigate** — RAG, bounded agentic reasoning, external sources (agentic AI + persistent workflows).
+4. **Predict** — disruption probability, financial exposure, potential delays, alternative scenarios (scoped ML pipeline).
+5. **Recommend and respond** — mitigation options, cost comparison, request approval, execute permitted actions (human-in-the-loop).
+6. **Learn and improve** — track outcomes, prediction quality, false alerts, investigation effectiveness (feedback and evaluation).
+
+### Architecture Scope (keep / drop)
+
+Keep: PostgreSQL + pgvector (one primary data platform), LangGraph (persistent, bounded investigations), a scikit-learn ML pipeline (reproducible training), a scoped Docker sandbox (CSV/XLSX/document parsing, untrusted external file processing, feature extraction, ML training/evaluation, reproducible scenario sims), RAG (real embeddings, citations, provenance), a PostgreSQL-backed event scheduler, and outbox/retries.
+
+Drop for this stage: Kubernetes, microservices (keep a modular monolith), Redis/Kafka (only when measured load justifies), dedicated MLflow infrastructure (start with filesystem/object-storage artifacts and DB metadata).
 
 ---
 
