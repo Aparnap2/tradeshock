@@ -44,10 +44,10 @@ real and exercised.
 - [x] Unit + PG tests
 
 ## M4 Scheduled polling worker + crash recovery
-- [ ] Shared connector sync service (route + scheduler)
-- [ ] Due-source leasing (`FOR UPDATE SKIP LOCKED` on PG), next_poll_at, worker loop CLI
-- [ ] Stale running-run recovery on lease expiry
-- [ ] Unit + PG concurrency/recovery tests
+- [x] Shared connector sync service (route + scheduler)
+- [x] Due-source leasing (`FOR UPDATE SKIP LOCKED` on PG), next_poll_at, worker loop CLI
+- [x] Stale running-run recovery on lease expiry
+- [x] Unit + PG concurrency/recovery tests
 
 ## M5 Live grounded investigation
 - [ ] Verify live provider path with citation verification + bounded real call budget

@@ -19,9 +19,9 @@
 - [x] Unit + PG tests
 
 ## M4 Scheduled polling worker & recovery
-- [ ] Shared connector sync service
-- [ ] Due-source lease scheduler CLI + stale-run recovery
-- [ ] Unit + PG concurrency/recovery tests
+- [x] Shared connector sync service
+- [x] Due-source lease scheduler CLI + stale-run recovery
+- [x] Unit + PG concurrency/recovery tests
 
 ## M5 Live grounded investigation
 - [ ] Grounded live LLM path verified (citation rejection/fallback/usage tests)
