@@ -51,11 +51,34 @@ def analyze_untrusted_text(text: str, *, max_length: int = 20000) -> UntrustedTe
     )
 
 
+_NAT64_WELL_KNOWN_PREFIX = ipaddress.IPv6Network("64:ff9b::/96")
+
+
+def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Return True if ``ip`` is non-public, including NAT64 / IPv4-mapped encapsulations."""
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return _is_blocked_ip(ip.ipv4_mapped)
+        if ip in _NAT64_WELL_KNOWN_PREFIX:
+            embedded_v4 = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+            return _is_blocked_ip(embedded_v4)
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
 def validate_outbound_url(url: str, *, allow_private: bool = False) -> str:
     """Validate an outbound connector URL against SSRF targets.
 
     Rejects non-HTTP(S) schemes, credentials in URLs, metadata IPs, and private/
     loopback/link-local targets unless ``allow_private=True`` (explicit local mocks only).
+    Handles RFC 6052 NAT64 (``64:ff9b::/96``) and IPv4-mapped IPv6 addresses by validating
+    the embedded IPv4 target so DNS64 networks work for public hosts without weakening SSRF.
     """
     parsed = urlparse(url.strip())
     if parsed.scheme not in {"http", "https"}:
@@ -76,9 +99,7 @@ def validate_outbound_url(url: str, *, allow_private: bool = False) -> str:
             ip = ipaddress.ip_address(host)
         except ValueError:
             ip = None
-        if ip is not None and (
-            ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved
-        ):
+        if ip is not None and _is_blocked_ip(ip):
             raise AuthorizationError("Outbound URL targeting private or loopback IP is blocked.")
         if ip is None:
             try:
@@ -91,13 +112,7 @@ def validate_outbound_url(url: str, *, allow_private: bool = False) -> str:
                     resolved_ip = ipaddress.ip_address(addr_str)
                 except ValueError:
                     continue
-                if (
-                    resolved_ip.is_private
-                    or resolved_ip.is_loopback
-                    or resolved_ip.is_link_local
-                    or resolved_ip.is_multicast
-                    or resolved_ip.is_reserved
-                ):
+                if _is_blocked_ip(resolved_ip):
                     raise AuthorizationError(
                         "Outbound URL resolves to a blocked private or loopback IP."
                     )

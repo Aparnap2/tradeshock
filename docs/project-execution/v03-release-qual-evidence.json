@@ -1,0 +1,46 @@
+{
+  "recorded_at": "2026-12-24T06:17:42.876569+00:00",
+  "real_external_feeds": {
+    "gdelt_bulk_manifest": {
+      "url": "http://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "status": "live_ssrf_passed",
+      "bytes": 319,
+      "latest_export": "58080 7fb6bf44dfa24b689ccfed03b7df38f1 http://data.gdeltproject.org/gdeltv2/20261224061500.export.CSV.zip"
+    },
+    "gcaptain_rss": {
+      "url": "https://gcaptain.com/feed/",
+      "status": "live_ssrf_passed",
+      "records": 5,
+      "sample_title": "Mideast LNG Export Recovery Hinges on Aging and Vulnerable Fleet",
+      "sample_url": "https://gcaptain.com/mideast-lng-export-recovery-hinges-on-aging-and-vulnerable-fleet/"
+    },
+    "bbc_world_rss": {
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "status": "live_ssrf_passed",
+      "records": 5,
+      "sample_title": "Two-day Christmas ceasefire between Ukraine and Russia in force after heavy bombardment",
+      "sample_url": "https://www.bbc.co.uk/news/articles/c9m228j70d4go?at_medium=RSS&at_campaign=rss"
+    }
+  },
+  "real_event_ingested": {
+    "event_id": "c094fbb3-ad91-4a26-a6ad-71004e459f7f",
+    "title": "Mideast LNG Export Recovery Hinges on Aging and Vulnerable Fleet",
+    "source_url": "https://gcaptain.com/mideast-lng-export-recovery-hinges-on-aging-and-vulnerable-fleet/",
+    "is_synthetic": false
+  },
+  "investigation": {
+    "id": "9e55b398-7f14-4889-8b93-797a20776946",
+    "engine_mode": "LIVE_LLM",
+    "tokens_used": 369,
+    "evidence_count": 2,
+    "failure_reason": null,
+    "summary": "The recovery of Middle East LNG exports is critically dependent on a limited and aging fleet of carriers, a vulnerability exacerbated by increased attacks on tankers in the region."
+  },
+  "dispatch": {
+    "status": "verified",
+    "receipt_id": "rcpt-ce66f94cf6bb4e6e807a99cf740eec30",
+    "readback_http": 200,
+    "payload_hash_match": true
+  },
+  "honesty_boundary": "External event from live gCaptain RSS via NAT64-safe SSRF guard; internal suppliers/POs/SOP remain synthetic_validation_only; receiver is controlled SQLite test receiver."
+}
