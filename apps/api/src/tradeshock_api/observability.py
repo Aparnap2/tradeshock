@@ -73,11 +73,13 @@ def configure_observability(settings: AppSettings) -> None:
     )
     logging.basicConfig(level=getattr(logging, settings.log_level, logging.INFO))
 
-    resource = Resource.create({"service.name": settings.service_name})
-    provider = TracerProvider(resource=resource)
-    if settings.otel_console_export:
-        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
-    trace.set_tracer_provider(provider)
+    current = trace.get_tracer_provider()
+    if not isinstance(current, TracerProvider):
+        resource = Resource.create({"service.name": settings.service_name})
+        provider = TracerProvider(resource=resource)
+        if settings.otel_console_export:
+            provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+        trace.set_tracer_provider(provider)
 
 
 def get_logger(name: str) -> structlog.stdlib.BoundLogger:

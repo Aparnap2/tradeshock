@@ -7,8 +7,9 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tradeshock_agent_runtime.investigation_graph import (
@@ -303,6 +304,20 @@ async def ingest_event(
     ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> EventResponse:
+    if body.source_url:
+        validate_outbound_url(body.source_url)
+    if body.source_id is not None:
+        owned_src = (
+            await session.execute(
+                select(EventSourceModel.id).where(
+                    EventSourceModel.id == body.source_id,
+                    EventSourceModel.tenant_id == ctx.tenant_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if owned_src is None:
+            raise NotFoundError("Event source not found.")
+
     fingerprint = compute_event_fingerprint(body.title, body.body)
     existing = (
         await session.execute(
@@ -339,8 +354,25 @@ async def ingest_event(
         prompt_injection_suspected=screen.injection_suspected,
         is_synthetic=body.is_synthetic,
     )
-    session.add(ev)
-    await session.flush()
+    try:
+        async with session.begin_nested():
+            session.add(ev)
+            await session.flush()
+    except IntegrityError:
+        raced = (
+            await session.execute(
+                select(EventModel).where(
+                    EventModel.tenant_id == ctx.tenant_id,
+                    EventModel.fingerprint == fingerprint,
+                )
+            )
+        ).scalar_one_or_none()
+        if raced is None:
+            raise
+        raced.duplicate_count += 1
+        await session.commit()
+        return _to_event_resp(raced, deduplicated=True)
+
     await AuditRepository(session).record(
         event_type="events.ingested",
         outcome="success",
@@ -358,6 +390,8 @@ async def ingest_event(
 async def list_events(
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[EventResponse]:
     rows = (
         (
@@ -365,6 +399,8 @@ async def list_events(
                 select(EventModel)
                 .where(EventModel.tenant_id == ctx.tenant_id)
                 .order_by(EventModel.retrieved_at.desc())
+                .limit(limit)
+                .offset(offset)
             )
         )
         .scalars()
@@ -715,6 +751,8 @@ async def create_investigation(
 async def list_investigations(
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[InvestigationResponse]:
     invs = (
         (
@@ -722,25 +760,35 @@ async def list_investigations(
                 select(InvestigationModel)
                 .where(InvestigationModel.tenant_id == ctx.tenant_id)
                 .order_by(InvestigationModel.created_at.desc())
+                .limit(limit)
+                .offset(offset)
             )
         )
         .scalars()
         .all()
     )
-    results: list[InvestigationResponse] = []
-    for inv in invs:
-        ev_rows = (
-            (
-                await session.execute(
-                    select(EvidenceItemModel).where(
-                        EvidenceItemModel.tenant_id == ctx.tenant_id,
-                        EvidenceItemModel.investigation_id == inv.id,
-                    )
+    if not invs:
+        return []
+    inv_ids = [inv.id for inv in invs]
+    all_ev_rows = (
+        (
+            await session.execute(
+                select(EvidenceItemModel).where(
+                    EvidenceItemModel.tenant_id == ctx.tenant_id,
+                    EvidenceItemModel.investigation_id.in_(inv_ids),
                 )
             )
-            .scalars()
-            .all()
         )
+        .scalars()
+        .all()
+    )
+    ev_by_inv: dict[UUID, list[EvidenceItemModel]] = {}
+    for ev_row in all_ev_rows:
+        ev_by_inv.setdefault(ev_row.investigation_id, []).append(ev_row)
+
+    results: list[InvestigationResponse] = []
+    for inv in invs:
+        ev_rows = ev_by_inv.get(inv.id, [])
         results.append(
             InvestigationResponse(
                 id=inv.id,
@@ -1027,8 +1075,24 @@ async def create_action(
         ),
         dry_run=body.dry_run,
     )
-    session.add(action)
-    await session.flush()
+    try:
+        async with session.begin_nested():
+            session.add(action)
+            await session.flush()
+    except IntegrityError:
+        raced = (
+            await session.execute(
+                select(ActionRequestModel).where(
+                    ActionRequestModel.tenant_id == ctx.tenant_id,
+                    ActionRequestModel.idempotency_key == body.idempotency_key,
+                )
+            )
+        ).scalar_one_or_none()
+        if raced is None:
+            raise
+        if raced.payload_hash != policy.payload_hash:
+            raise ConflictError("Idempotency key reused with a different action payload.") from None
+        return _to_action_resp(raced)
     await AuditRepository(session).record(
         event_type="action.requested",
         outcome="success",
@@ -1070,14 +1134,18 @@ async def approve_action(
 ) -> ActionResponse:
     action = (
         await session.execute(
-            select(ActionRequestModel).where(
+            select(ActionRequestModel)
+            .where(
                 ActionRequestModel.id == action_id,
                 ActionRequestModel.tenant_id == ctx.tenant_id,
             )
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if action is None:
         raise NotFoundError("Action request not found.")
+    if action.execution_status == "executed":
+        raise ConflictError("Cannot modify approval for an already-executed action.")
     action.approval_status = body.decision
     action.approved_by_user_id = ctx.user_id
     action.approved_payload_hash = action.payload_hash if body.decision == "approved" else None
@@ -1108,10 +1176,12 @@ async def execute_action(
 ) -> ActionResponse:
     action = (
         await session.execute(
-            select(ActionRequestModel).where(
+            select(ActionRequestModel)
+            .where(
                 ActionRequestModel.id == action_id,
                 ActionRequestModel.tenant_id == ctx.tenant_id,
             )
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if action is None:
@@ -1162,13 +1232,15 @@ async def execute_action(
 
 @router.get("/models", response_model=list[MLModelVersionResponse])
 async def list_models(
-    _ctx: Annotated[AuthContext, Depends(get_auth_context)],
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> list[MLModelVersionResponse]:
     rows = (
         (
             await session.execute(
-                select(MLModelVersionModel).order_by(MLModelVersionModel.created_at.desc())
+                select(MLModelVersionModel)
+                .where(MLModelVersionModel.tenant_id == ctx.tenant_id)
+                .order_by(MLModelVersionModel.created_at.desc())
             )
         )
         .scalars()
@@ -1212,6 +1284,7 @@ async def register_synthetic_ml_candidate(
     version = f"{report['version']}-{str(uuid4())[:6]}"
     row = MLModelVersionModel(
         id=uuid4(),
+        tenant_id=ctx.tenant_id,
         model_name=str(report["model_name"]),
         version=version,
         algorithm=str(report["algorithm"]),
@@ -1257,7 +1330,14 @@ async def promote_model(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> MLModelVersionResponse:
     row = (
-        await session.execute(select(MLModelVersionModel).where(MLModelVersionModel.id == model_id))
+        await session.execute(
+            select(MLModelVersionModel)
+            .where(
+                MLModelVersionModel.id == model_id,
+                MLModelVersionModel.tenant_id == ctx.tenant_id,
+            )
+            .with_for_update()
+        )
     ).scalar_one_or_none()
     if row is None:
         raise NotFoundError("Model version not found.")

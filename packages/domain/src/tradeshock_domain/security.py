@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -79,5 +80,26 @@ def validate_outbound_url(url: str, *, allow_private: bool = False) -> str:
             ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved
         ):
             raise AuthorizationError("Outbound URL targeting private or loopback IP is blocked.")
+        if ip is None:
+            try:
+                resolved = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+            except OSError:
+                resolved = []
+            for entry in resolved:
+                addr_str = str(entry[4][0])
+                try:
+                    resolved_ip = ipaddress.ip_address(addr_str)
+                except ValueError:
+                    continue
+                if (
+                    resolved_ip.is_private
+                    or resolved_ip.is_loopback
+                    or resolved_ip.is_link_local
+                    or resolved_ip.is_multicast
+                    or resolved_ip.is_reserved
+                ):
+                    raise AuthorizationError(
+                        "Outbound URL resolves to a blocked private or loopback IP."
+                    )
 
     return url.strip()

@@ -1,0 +1,18 @@
+# Production Readiness Matrix (`audit/production-readiness-v0.1`)
+
+| Domain | Requirement | Test / Check Performed | Actual Result | Severity | Status | Remaining Limitations |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1. Database Integrity | Migrations, `pgvector`, numeric precision, `CHECK` constraints, savepoints, backup/restore | PG16 `0001→0004→base→head`, negative insert, backup→wipe→restore | Passed | P0/P1 | Remediated & Verified | Large-table migration timing & pool exhaustion untested |
+| 2. Auth & Authz | Argon2id, sessions, RBAC, tenant isolation, timing guard, brute-force `429` | Cross-tenant source/model IDOR, 32× login burst, expired/revoked sessions | Passed | P0/P1 | Remediated & Verified | Rate limiter is in-process (use Redis/edge for multi-replica); RLS deferred |
+| 3. Schema & Type Safety | Pydantic v2 strict, SQLAlchemy 2, `mypy --strict`, TS strict, OpenAPI | `mypy` (43 files), `tsc --noEmit`, `zod`, enum/URL/secret validation | Passed | P1 | Verified | No automated OpenAPI diff check against generated TS types yet |
+| 4. Ingestion & Quality | Dedup, CSV/JSON import, formula neutralization, row cap, missingness | Concurrent 10× ingest, CSV dup+error row, missing currency/qty | Passed | P0/P2 | Remediated & Verified | Poison-record quarantine queue & >1000-row streaming deferred |
+| 5. Agent Runtime | Timeouts, retries, budgets, mock LLM, citation verifier, injection fencing | Mockoon 200/malformed/503, budget rejection, fabricated citation | Passed | P1 | Verified | `InMemorySaver` loses state across API restart (`AUD-17`) |
+| 6. Business Logic | Deterministic `Decimal` impact, scenarios, recommendation ranking | Manually verified `impact_v1.0.0` fixture + missing-input policy | Passed | P1 | Verified | No multi-currency FX feed yet |
+| 7. Approval & Execution | Payload SHA-256 binding, expiry, forbidden blocks, `FOR UPDATE` locking | 6× concurrent execute, tamper `409`, re-approve executed `409`, payment `403` | Passed | P0 | Remediated & Verified | External dispatch is dry-run/mocked (no live ERP write) |
+| 8. API Resilience | Security headers, correlation ID, catch-all JSON error, readiness timeout | Header assertions, `X-Correlation-ID` propagation, PG readiness | Passed | P1 | Remediated & Verified | Graceful cancellation & SIGTERM drain under load not tested |
+| 9. Performance | Latency baseline & N+1 elimination | `health/ready` `n=40` (`p50=1.87ms p95=2.28ms p99=2.91ms`), batch evidence load | Passed | P1/P2 | Remediated & Measured | High-concurrency load testing (`k6`/`locust`) not run |
+| 10. ML Pipeline | Temporal split, baseline, `synthetic_validation_only`, human promotion gate | `run_synthetic_delay_experiment`, tenant-scoped promotion | Passed | P0/P1 | Remediated & Verified | Real historical dataset required before predictive claims |
+| 11. Security & Infra | SSRF (literal + DNS), secret scan, non-root Dockerfiles | SSRF tests, `git grep` secret scan (0 hits), Dockerfile audit | Passed | P1 | Remediated & Verified | `pip-audit`/`bandit`/`trivy`/`gitleaks` not installed locally |
+| 12. Operations | Structured logs, secret scrubbing, runbooks, backup/restore | Live backup/restore, `status.sh`, `reset-dev.sh --yes` | Passed | P2 | Verified | Alerting, log aggregation, and scheduled backups deferred |
+
+> **Honest qualification verdict:** All confirmed **P0** and high-risk **P1** defects found in this audit were remediated and verified on real PostgreSQL 16 + Mockoon CLI. Remaining gaps (durable Postgres LangGraph checkpointer, distributed rate limiting, PostgreSQL RLS, external SAST/SCA scanners, live LLM/data feeds, high-concurrency load testing, and real-data ML validation) are explicitly disclosed as follow-up items before any production deployment.

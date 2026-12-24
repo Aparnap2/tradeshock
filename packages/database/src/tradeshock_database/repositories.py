@@ -108,11 +108,11 @@ class IdempotencyRepository(TenantScopedRepository):
             status="in_progress",
             expires_at=datetime.now(UTC) + timedelta(seconds=ttl_seconds),
         )
-        self._session.add(record)
         try:
-            await self._session.flush()
+            async with self._session.begin_nested():
+                self._session.add(record)
+                await self._session.flush()
         except IntegrityError:
-            await self._session.rollback()
             raced = await self._get(scope=scope, key=key)
             if raced is None:
                 raise

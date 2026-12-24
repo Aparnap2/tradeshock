@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -204,7 +206,7 @@ def _build_api_router() -> APIRouter:
         return UserResponse(
             user_id=ctx.user_id,
             email=ctx.email,
-            display_name=ctx.email.split("@", 1)[0],
+            display_name=ctx.display_name or ctx.email.split("@", 1)[0],
             tenant_id=ctx.tenant_id,
             tenant_name=ctx.tenant_name,
             role=role_val,
@@ -247,6 +249,19 @@ def _register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ConflictError)
     async def handle_conflict(_req: Request, exc: ConflictError) -> JSONResponse:
         return _error_response(status.HTTP_409_CONFLICT, exc)
+
+    @app.exception_handler(Exception)
+    async def handle_unhandled(_req: Request, _exc: Exception) -> JSONResponse:
+        logger.error("unhandled_exception")
+        payload = ErrorResponse(
+            error_code="internal_error",
+            message="An unexpected error occurred.",
+            correlation_id=correlation_id_var.get(),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=payload.model_dump(),
+        )
 
 
 def create_app(
@@ -291,6 +306,10 @@ def create_app(
         allow_headers=["Content-Type", "Authorization", "X-Correlation-ID", "Idempotency-Key"],
     )
 
+    auth_buckets: dict[str, deque[float]] = defaultdict(deque)
+    max_auth_attempts = 30
+    auth_window_seconds = 60.0
+
     @application.middleware("http")
     async def correlation_middleware(
         request: Request,
@@ -301,9 +320,39 @@ def create_app(
         corr_token = correlation_id_var.set(corr_id)
         tenant_token = tenant_id_var.set(None)
         try:
+            if request.url.path in {"/api/v1/auth/login", "/api/v1/auth/register"}:
+                client_ip = request.client.host if request.client else "unknown"
+                now_mono = time.monotonic()
+                bucket = auth_buckets[f"{client_ip}:{request.url.path}"]
+                while bucket and now_mono - bucket[0] > auth_window_seconds:
+                    bucket.popleft()
+                if len(bucket) >= max_auth_attempts:
+                    err_body = ErrorResponse(
+                        error_code="rate_limited",
+                        message="Too many authentication attempts. Retry shortly.",
+                        correlation_id=corr_id,
+                    )
+                    resp_429 = JSONResponse(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        content=err_body.model_dump(),
+                    )
+                    resp_429.headers["X-Correlation-ID"] = corr_id
+                    resp_429.headers["X-Content-Type-Options"] = "nosniff"
+                    return resp_429
+                bucket.append(now_mono)
+
             with tracer.start_as_current_span(f"{request.method} {request.url.path}"):
                 response = await call_next(request)
                 response.headers["X-Correlation-ID"] = corr_id
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["X-Frame-Options"] = "DENY"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["Cache-Control"] = "no-store"
+                response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+                if cfg.environment.value == "production":
+                    response.headers["Strict-Transport-Security"] = (
+                        "max-age=31536000; includeSubDomains"
+                    )
                 logger.info(
                     "http_request",
                     method=request.method,

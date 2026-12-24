@@ -58,6 +58,8 @@ class AppSettings(BaseSettings):
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
     llm_model: str | None = None
+    openrouter_api_key: SecretStr | None = None
+    model_name: str | None = None
     llm_timeout_seconds: float = Field(default=15.0, gt=0.0, le=120.0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     llm_max_tokens: int = Field(default=1024, ge=1, le=32768)
@@ -114,7 +116,7 @@ class AppSettings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_guards(self) -> AppSettings:
-        """Enforce strong secret and cookie hygiene in production."""
+        """Enforce strong secret and cookie hygiene in production and resolve aliases."""
         secret_value = self.session_secret.get_secret_value()
         if len(secret_value) < 32:
             raise ValueError("SESSION_SECRET must be at least 32 characters long.")
@@ -123,6 +125,12 @@ class AppSettings(BaseSettings):
                 raise ValueError("SESSION_SECRET must be replaced with a random production secret.")
             if not self.session_cookie_secure:
                 raise ValueError("SESSION_COOKIE_SECURE must be true in production.")
+        if self.llm_api_key is None and self.openrouter_api_key is not None:
+            object.__setattr__(self, "llm_api_key", self.openrouter_api_key)
+            if self.llm_base_url is None:
+                object.__setattr__(self, "llm_base_url", "https://openrouter.ai/api")
+        if self.llm_model is None and self.model_name and self.model_name.strip():
+            object.__setattr__(self, "llm_model", self.model_name.strip())
         return self
 
     @property

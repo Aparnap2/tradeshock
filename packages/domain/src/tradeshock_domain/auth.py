@@ -58,6 +58,7 @@ class AuthContext:
     role: Role
     session_id: UUID
     correlation_id: str
+    display_name: str = ""
 
 
 @dataclass(frozen=True, slots=True)

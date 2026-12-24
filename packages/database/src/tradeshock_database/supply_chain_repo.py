@@ -51,6 +51,15 @@ from tradeshock_domain.supply_chain import (
 )
 from tradeshock_domain.synthetic import generate_disruption_demo_dataset
 
+_MAX_IMPORT_ROWS = 1000
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _neutralize_csv_value(value: Any) -> Any:
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
+
 
 class SupplyChainRepository(TenantScopedRepository):
     """Tenant-isolated operations for Phase 1 supply-chain entities."""
@@ -202,6 +211,9 @@ class SupplyChainRepository(TenantScopedRepository):
             reader = csv.DictReader(io.StringIO(req.payload))
             rows = [dict(r) for r in reader]
 
+        if len(rows) > _MAX_IMPORT_ROWS:
+            raise ValueError(f"Import exceeds maximum allowed rows ({_MAX_IMPORT_ROWS}).")
+
         content_hash = compute_payload_hash(req.payload)
         batch = ImportBatchModel(
             id=uuid4(),
@@ -228,7 +240,9 @@ class SupplyChainRepository(TenantScopedRepository):
 
         for idx, row in enumerate(rows, start=1):
             cleaned: dict[str, Any] = {
-                k: (None if v == "" else v) for k, v in row.items() if k is not None
+                k: (None if v == "" else _neutralize_csv_value(v))
+                for k, v in row.items()
+                if k is not None
             }
             cleaned["source_type"] = f"import_{req.format}"
             cleaned["is_synthetic"] = req.is_synthetic or bool(cleaned.get("is_synthetic", False))

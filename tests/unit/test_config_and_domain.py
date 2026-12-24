@@ -41,6 +41,7 @@ def test_config_production_requires_secure_cookie_and_non_default_secret() -> No
 
 def test_config_normalizes_optional_urls_and_models() -> None:
     cfg = AppSettings(
+        _env_file=None,  # type: ignore[call-arg]
         llm_base_url="  ",
         llm_model="",
         embedding_base_url="http://localhost:11434/",

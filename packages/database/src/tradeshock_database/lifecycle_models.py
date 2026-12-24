@@ -267,6 +267,9 @@ class MLModelVersionModel(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     model_name: Mapped[str] = mapped_column(String(120), nullable=False)
     version: Mapped[str] = mapped_column(String(32), nullable=False)
     algorithm: Mapped[str] = mapped_column(String(64), nullable=False)
