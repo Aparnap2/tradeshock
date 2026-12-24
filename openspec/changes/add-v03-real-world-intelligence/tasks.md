@@ -14,9 +14,9 @@
 - [x] Unit + PG16 real-model integration tests
 
 ## M3 Cross-source corroboration & reliability
-- [ ] Source-key independence + near-duplicate clustering + confidence/status
-- [ ] Corroboration persistence in sync/ingest + API contracts/endpoints
-- [ ] Unit + PG tests
+- [x] Source-key independence + near-duplicate clustering + confidence/status
+- [x] Corroboration persistence in sync/ingest + API contracts/endpoints
+- [x] Unit + PG tests
 
 ## M4 Scheduled polling worker & recovery
 - [ ] Shared connector sync service

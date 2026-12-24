@@ -10,7 +10,11 @@ from uuid import UUID
 from pydantic import Field
 
 from tradeshock_contracts.api import StrictModel
-from tradeshock_contracts.lifecycle import EventResponse, EventSourceResponse
+from tradeshock_contracts.lifecycle import (
+    EventCorroborationResponse,
+    EventResponse,
+    EventSourceResponse,
+)
 
 SeverityLiteral = Literal["low", "medium", "high", "critical"]
 RuleTypeLiteral = Literal[
@@ -41,6 +45,8 @@ class ConnectorRunResponse(StrictModel):
     correlation_id: str
     started_at: datetime
     finished_at: datetime | None
+    trigger_mode: str = "manual"
+    corroborated_count: int = 0
 
 
 class SourceSyncResponse(StrictModel):
@@ -69,6 +75,7 @@ class EventDetailResponse(StrictModel):
     extraction_metadata: dict[str, Any]
     source_name: str | None
     related_events: list[RelatedEventResponse]
+    corroborations: list[EventCorroborationResponse] = Field(default_factory=list)
 
 
 # --- Business context ---

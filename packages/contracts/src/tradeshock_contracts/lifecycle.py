@@ -77,6 +77,22 @@ class EventResponse(StrictModel):
     source_reliability: Decimal | None = None
     source_id: UUID | None = None
     source_url: str | None = None
+    corroboration_status: str = "single_source"
+    independent_source_count: int = 1
+    corroboration_score: Decimal | None = None
+
+
+class EventCorroborationResponse(StrictModel):
+    id: UUID
+    source_id: UUID | None
+    source_key: str
+    source_domain: str | None
+    source_url: str | None
+    observed_title: str
+    observed_at: datetime
+    reliability_score: Decimal
+    similarity_score: Decimal
+    match_kind: str
 
 
 class ExposureMatchResponse(StrictModel):

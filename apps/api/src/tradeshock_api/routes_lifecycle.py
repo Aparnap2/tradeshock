@@ -33,6 +33,7 @@ from tradeshock_api.deps import (
 )
 from tradeshock_api.observability import get_logger
 from tradeshock_api.serializers import event_to_response, source_to_response
+from tradeshock_api.services_events import store_event_observation
 from tradeshock_api.services_exposure import collect_sku_inputs, compute_exposure
 from tradeshock_api.services_monitoring import evaluate_monitoring
 from tradeshock_api.services_rag import ingest_document, retrieve_all_ranked
@@ -261,19 +262,6 @@ async def ingest_event(
             raise NotFoundError("Event source not found.")
 
     fingerprint = compute_event_fingerprint(body.title, body.body)
-    existing = (
-        await session.execute(
-            select(EventModel).where(
-                EventModel.tenant_id == ctx.tenant_id,
-                EventModel.fingerprint == fingerprint,
-            )
-        )
-    ).scalar_one_or_none()
-    if existing is not None:
-        existing.duplicate_count += 1
-        await session.commit()
-        return _to_event_resp(existing, deduplicated=True)
-
     screen = analyze_untrusted_text(body.body)
     extracted = extract_event_entities(body.title, screen.sanitized_text)
     category = body.category or extracted.suggested_category.value
@@ -307,24 +295,12 @@ async def ingest_event(
             adapter="manual_ingest",
         ),
     )
-    try:
-        async with session.begin_nested():
-            session.add(ev)
-            await session.flush()
-    except IntegrityError:
-        raced = (
-            await session.execute(
-                select(EventModel).where(
-                    EventModel.tenant_id == ctx.tenant_id,
-                    EventModel.fingerprint == fingerprint,
-                )
-            )
-        ).scalar_one_or_none()
-        if raced is None:
-            raise
-        raced.duplicate_count += 1
+    canonical, created, _deduplicated, added_observation = await store_event_observation(
+        session, ctx.tenant_id, ev
+    )
+    if not created:
         await session.commit()
-        return _to_event_resp(raced, deduplicated=True)
+        return _to_event_resp(canonical, deduplicated=True)
 
     await AuditRepository(session).record(
         event_type="events.ingested",
@@ -333,13 +309,16 @@ async def ingest_event(
         tenant_id=ctx.tenant_id,
         actor_user_id=ctx.user_id,
         payload_hash=fingerprint,
-        metadata={"prompt_injection_suspected": screen.injection_suspected},
+        metadata={
+            "prompt_injection_suspected": screen.injection_suspected,
+            "corroborated": added_observation and canonical.corroboration_status == "corroborated",
+        },
     )
     await evaluate_monitoring(
         session,
         ctx.tenant_id,
         correlation_id=ctx.correlation_id,
-        event=ev,
+        event=canonical,
         actor_user_id=ctx.user_id,
     )
     await session.commit()

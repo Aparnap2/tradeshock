@@ -9,15 +9,19 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import ValidationError
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tradeshock_api.connectors import fetch_source_records
 from tradeshock_api.deps import get_auth_context, get_db_session, get_settings, require_min_role
 from tradeshock_api.serializers import (
     connector_run_to_response,
+    corroboration_to_response,
     event_to_response,
     source_to_response,
+)
+from tradeshock_api.services_events import (
+    list_event_corroborations,
+    store_event_observation,
 )
 from tradeshock_api.services_monitoring import evaluate_monitoring
 from tradeshock_contracts.config import AppSettings
@@ -28,6 +32,7 @@ from tradeshock_contracts.intelligence import (
     SourceSyncRequest,
     SourceSyncResponse,
 )
+from tradeshock_contracts.lifecycle import EventCorroborationResponse
 from tradeshock_database.lifecycle_models import (
     ConnectorRunModel,
     EventModel,
@@ -125,6 +130,7 @@ async def sync_source(
     errors: list[dict[str, Any]] = []
     accepted_events: list[EventModel] = []
     duplicate_count = 0
+    corroborated_ids: set[UUID] = set()
     for idx, record in enumerate(records):
         try:
             normalized = normalize_event(
@@ -140,24 +146,12 @@ async def sync_source(
             fingerprint = compute_event_fingerprint(
                 normalized.normalized_title, normalized.normalized_body
             )
-            existing = (
-                await session.execute(
-                    select(EventModel).where(
-                        EventModel.tenant_id == ctx.tenant_id,
-                        EventModel.fingerprint == fingerprint,
-                    )
-                )
-            ).scalar_one_or_none()
-            if existing is not None:
-                existing.duplicate_count += 1
-                duplicate_count += 1
-                continue
             extra_meta = {
                 k: v
                 for k, v in record.metadata.items()
                 if isinstance(v, (str, int, float, bool)) or v is None
             }
-            event = EventModel(
+            candidate = EventModel(
                 id=uuid4(),
                 tenant_id=ctx.tenant_id,
                 source_id=source.id,
@@ -181,24 +175,15 @@ async def sync_source(
                 extraction_metadata={**normalized.extraction_metadata, **extra_meta},
                 external_id=record.external_id,
             )
-            try:
-                async with session.begin_nested():
-                    session.add(event)
-                    await session.flush()
-            except IntegrityError:
-                raced = (
-                    await session.execute(
-                        select(EventModel).where(
-                            EventModel.tenant_id == ctx.tenant_id,
-                            EventModel.fingerprint == fingerprint,
-                        )
-                    )
-                ).scalar_one_or_none()
-                if raced is not None:
-                    raced.duplicate_count += 1
+            canonical, created, deduplicated, added_observation = await store_event_observation(
+                session, ctx.tenant_id, candidate
+            )
+            if added_observation and canonical.corroboration_status == "corroborated":
+                corroborated_ids.add(canonical.id)
+            if created:
+                accepted_events.append(canonical)
+            elif deduplicated:
                 duplicate_count += 1
-                continue
-            accepted_events.append(event)
         except (ValueError, ValidationError, KeyError) as exc:
             if len(errors) < 50:
                 errors.append({"code": "record_error", "index": idx, "message": str(exc)[:300]})
@@ -207,6 +192,7 @@ async def sync_source(
     run.fetched_count = len(records)
     run.accepted_count = len(accepted_events)
     run.duplicate_count = duplicate_count
+    run.corroborated_count = len(corroborated_ids)
     run.error_count = len(errors)
     run.errors_json = errors
     run.finished_at = finished
@@ -241,6 +227,7 @@ async def sync_source(
             "fetched_count": run.fetched_count,
             "accepted_count": run.accepted_count,
             "duplicate_count": run.duplicate_count,
+            "corroborated_count": run.corroborated_count,
             "error_count": run.error_count,
         },
     )
@@ -383,6 +370,7 @@ async def get_event_detail(
             )
         ).scalar_one_or_none()
     related = await _related_for_event(session, ctx.tenant_id, event)
+    corroborations = await list_event_corroborations(session, ctx.tenant_id, event.id) or []
     return EventDetailResponse(
         event=event_to_response(event),
         sanitized_body=event.sanitized_body,
@@ -393,7 +381,22 @@ async def get_event_detail(
         extraction_metadata=dict(event.extraction_metadata),
         source_name=source_name,
         related_events=related,
+        corroborations=[corroboration_to_response(c) for c in corroborations],
     )
+
+
+@router.get("/events/{event_id}/corroborations", response_model=list[EventCorroborationResponse])
+async def get_event_corroborations(
+    event_id: UUID,
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> list[EventCorroborationResponse]:
+    rows = await list_event_corroborations(session, ctx.tenant_id, event_id)
+    if rows is None:
+        from tradeshock_domain.errors import NotFoundError
+
+        raise NotFoundError("Event not found.")
+    return [corroboration_to_response(row) for row in rows]
 
 
 @router.get("/events/{event_id}/related", response_model=list[RelatedEventResponse])

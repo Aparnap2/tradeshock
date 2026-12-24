@@ -38,10 +38,10 @@ real and exercised.
 - [x] Unit tests (fake embedder) + PG16 integration test with real model
 
 ## M3 Cross-source corroboration & reliability
-- [ ] Source-key by independent publication domain / source id
-- [ ] Near-duplicate clustering + corroboration rows + confidence score/status
-- [ ] Corroboration API (event detail + endpoint) and contract updates
-- [ ] Unit + PG tests
+- [x] Source-key by independent publication domain / source id
+- [x] Near-duplicate clustering + corroboration rows + confidence score/status
+- [x] Corroboration API (event detail + endpoint) and contract updates
+- [x] Unit + PG tests
 
 ## M4 Scheduled polling worker + crash recovery
 - [ ] Shared connector sync service (route + scheduler)

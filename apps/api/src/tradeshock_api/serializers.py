@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from tradeshock_contracts.intelligence import ConnectorRunResponse
-from tradeshock_contracts.lifecycle import EventResponse, EventSourceResponse
+from tradeshock_contracts.lifecycle import (
+    EventCorroborationResponse,
+    EventResponse,
+    EventSourceResponse,
+)
 from tradeshock_database.lifecycle_models import (
     ConnectorRunModel,
+    EventCorroborationModel,
     EventModel,
     EventSourceModel,
 )
@@ -33,6 +38,24 @@ def event_to_response(m: EventModel, *, deduplicated: bool = False) -> EventResp
         source_reliability=m.source_reliability,
         source_id=m.source_id,
         source_url=m.source_url,
+        corroboration_status=m.corroboration_status,
+        independent_source_count=m.independent_source_count,
+        corroboration_score=m.corroboration_score,
+    )
+
+
+def corroboration_to_response(m: EventCorroborationModel) -> EventCorroborationResponse:
+    return EventCorroborationResponse(
+        id=m.id,
+        source_id=m.source_id,
+        source_key=m.source_key,
+        source_domain=m.source_domain,
+        source_url=m.source_url,
+        observed_title=m.observed_title,
+        observed_at=m.observed_at,
+        reliability_score=m.reliability_score,
+        similarity_score=m.similarity_score,
+        match_kind=m.match_kind,
     )
 
 
@@ -66,4 +89,6 @@ def connector_run_to_response(m: ConnectorRunModel) -> ConnectorRunResponse:
         correlation_id=m.correlation_id,
         started_at=m.started_at,
         finished_at=m.finished_at,
+        trigger_mode=m.trigger_mode,
+        corroborated_count=m.corroborated_count,
     )
