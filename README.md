@@ -23,27 +23,33 @@ An event-driven, context-aware intelligence system that monitors external disrup
 
 ## See It in Action
 
-*Recorded end-to-end against live PostgreSQL 16 (`pgvector/pgvector:pg16`), FastAPI, and Next.js 15 production build.*
+*Recorded end-to-end against live PostgreSQL 16 (`pgvector/pgvector:pg16`), local `BAAI/bge-small-en-v1.5` embeddings, **`LIVE_LLM`** grounded synthesis, a persistent controlled HTTP receiver, and Next.js 15 production build.*
 
 <p align="center">
-  <img src="docs/assets/e2e-demo.gif" alt="TradeShock Control Tower E2E walkthrough: live readiness, synthetic supply-chain context, disruption ingestion, bounded investigation with conflict preservation, scenario math, payload-bound approval, and audit trail" width="100%" />
+  <img src="docs/assets/v03-demo.gif" alt="TradeShock v0.3 Control Tower E2E walkthrough: Command Center with priority signal, corroborated dual-source event drawer, 6-stage LIVE_LLM investigation with pgvector playbook retrieval, deterministic scenarios, verified HTTP receiver receipt, and correlation-linked audit trail" width="100%" />
 </p>
 
 <p align="center">
-  <a href="docs/assets/e2e-demo.webm">Download full WebM</a> ·
+  <a href="docs/assets/v03-demo.webm">Download full v0.3 WebM</a> ·
   <a href="docs/assets/v02-demo.gif">Multi-route v0.2 GIF</a> ·
   <a href="docs/DEMO_GUIDE.md">3–5 Minute Demo Script</a>
 </p>
 
-| Command Center | Investigation & Conflicts | Deterministic Scenarios | Decisions & Receipts |
-| --- | --- | --- | --- |
-| ![Command Center](docs/assets/02-command-center-seeded.png) | ![Investigation Workspace](docs/assets/03-investigation-evidence.png) | ![Scenario Intelligence](docs/assets/04-scenarios.png) | ![Decisions and Approvals](docs/assets/04-decisions-approvals.png) |
+| Command Center (Priority Signal + Live Health) | Cross-Source Corroboration (`reuters.com` + `apnews.com`) |
+| --- | --- |
+| ![Command Center](docs/assets/screenshots/v03/command-center.png) | ![Corroborated Event Drawer](docs/assets/screenshots/v03/intelligence-corroborated.png) |
 
-| Agent Operations | Audit & Governance | Sign-In & Readiness | Mobile (`390×844`, `0px` overflow) |
-| --- | --- | --- | --- |
-| ![Agent Operations](docs/assets/07-agent-operations.png) | ![Audit Trail](docs/assets/04-audit-trail.png) | ![Sign-in and Readiness](docs/assets/01-signin-and-readiness.png) | ![Mobile Command Center](docs/assets/05-mobile-command-center.png) |
+| 6-Stage `LIVE_LLM` Investigation + pgvector SOP | Deterministic Scenarios (`impact_v1.0.0`) |
+| --- | --- |
+| ![Investigation Workspace](docs/assets/screenshots/v03/investigations.png) | ![Scenario Intelligence](docs/assets/screenshots/v03/scenarios.png) |
 
-Full 12-route v0.2 gallery: [`docs/assets/screenshots/v02/desktop/`](docs/assets/screenshots/v02/desktop/) & [`mobile/`](docs/assets/screenshots/v02/mobile/).
+| Decisions & Verified HTTP Receiver Receipt | Correlation-Linked Audit Trail (9 Events) |
+| --- | --- |
+| ![Decisions and Verified Dispatch](docs/assets/screenshots/v03/decisions-verified.png) | ![Audit Trail](docs/assets/screenshots/v03/audit.png) |
+
+| Mobile Command Center (`390×844`, `0px` overflow) | Full 12-Route v0.2 Gallery |
+| --- | --- |
+| ![Mobile Command Center](docs/assets/screenshots/v03/mobile-command-center.png) | Browse [`docs/assets/screenshots/v02/desktop/`](docs/assets/screenshots/v02/desktop/) & [`mobile/`](docs/assets/screenshots/v02/mobile/) |
 
 ---
 

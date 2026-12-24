@@ -115,8 +115,8 @@ export function IntelligenceFeedView({
           <div>
             <h2 className="panel-title">External Intelligence Feed</h2>
             <p className="panel-sub">
-              Normalized, deduplicated, prompt-injection screened signals (live connectors not yet
-              wired)
+              Normalized, deduplicated, corroborated, prompt-injection screened signals (GDELT bulk,
+              RSS, JSON &amp; synthetic)
             </p>
           </div>
           {canWrite && (

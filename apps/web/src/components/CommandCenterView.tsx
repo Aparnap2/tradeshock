@@ -47,6 +47,8 @@ export function CommandCenterView({
     .reduce((acc, p) => acc + Number(p.total_value ?? 0), 0);
   const hasPoCurrency = data.purchaseOrders.some((p) => p.total_value !== null);
   const syntheticOnly = data.suppliers.length > 0 && data.suppliers.every((s) => s.is_synthetic);
+  const hasLiveLlm = data.investigations.some((i) => i.engine_mode === "LIVE_LLM");
+  const topEvent = criticalEvents[0] ?? data.events[0] ?? null;
   const latestScenario = data.scenarios[0];
   const latestExposureCost =
     latestScenario &&
@@ -72,15 +74,85 @@ export function CommandCenterView({
 
       <div className="banner banner-warn">
         <span>
-          <strong>Qualification status:</strong> LLM synthesis runs in deterministic{" "}
-          <span className="mono">MOCK_LLM</span> mode · ML pipeline is{" "}
-          <span className="mono">synthetic_validation_only</span>
-          {syntheticOnly ? " · Current supply-chain records are synthetic fixtures." : ""}
+          <strong>Qualification status:</strong> Investigation engine:{" "}
+          <span className="mono">{hasLiveLlm ? "LIVE_LLM (grounded)" : "MOCK_LLM"}</span> · ML
+          pipeline: <span className="mono">synthetic_validation_only</span>
+          {syntheticOnly ? " · Internal supply-chain records are synthetic fixtures." : ""}
         </span>
         <Badge tone={health?.status === "ok" ? "ok" : "crit"}>
           API {health?.status === "ok" ? "Operational" : "Unavailable"}
         </Badge>
       </div>
+
+      {topEvent && (
+        <div
+          className="panel"
+          style={{
+            background:
+              "linear-gradient(120deg, rgba(14, 116, 144, 0.24) 0%, rgba(15, 23, 42, 0.96) 62%, rgba(185, 28, 28, 0.16) 100%)",
+            borderColor: "rgba(56, 189, 248, 0.35)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ minWidth: "min(260px, 100%)", flex: "1 1 280px" }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+              <Badge tone={severityTone(topEvent.severity)}>
+                Priority Signal · {topEvent.severity}
+              </Badge>
+              {topEvent.corroboration_status === "corroborated" && (
+                <Badge tone="ok">
+                  corroborated · {topEvent.independent_source_count ?? 2} sources
+                  {topEvent.corroboration_score ? ` · ${topEvent.corroboration_score}` : ""}
+                </Badge>
+              )}
+              <Badge tone="info">{topEvent.category}</Badge>
+              {topEvent.is_synthetic && <Badge tone="warn">synthetic</Badge>}
+            </div>
+            <h2
+              style={{
+                margin: 0,
+                fontSize: 18,
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {topEvent.title}
+            </h2>
+            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--text-secondary)" }}>
+              {topEvent.countries.join(", ") || "Global"}
+              {topEvent.port_codes.length ? ` · ${topEvent.port_codes.join(", ")}` : ""} ·{" "}
+              {data.investigations.length > 0
+                ? `${data.investigations.length} evidence-backed investigation(s) persisted`
+                : "Ready for exposure mapping and investigation"}
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => onNavigate("intelligence")}
+            >
+              Inspect Signal
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() =>
+                data.investigations.length > 0
+                  ? onNavigate("investigations")
+                  : onInvestigate(topEvent.id)
+              }
+            >
+              {data.investigations.length > 0 ? "View Investigation →" : "Investigate →"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="kpi-grid">
         <div className="kpi-card">

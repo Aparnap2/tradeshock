@@ -100,9 +100,9 @@ export function InvestigationWorkspaceView({
 
             <div className="banner banner-warn" style={{ marginBottom: 12 }}>
               <span>
-                <strong>Interpretation boundary:</strong> The summary below is produced by the
-                bounded <span className="mono">MOCK_LLM</span> synthesizer and strictly separated
-                from deterministic exposure and financial records.
+                <strong>Interpretation boundary:</strong> The summary below is produced by{" "}
+                <span className="mono">{active.engine_mode ?? "MOCK_LLM"}</span> synthesis and
+                strictly separated from deterministic exposure and financial records.
               </span>
             </div>
 
@@ -192,7 +192,14 @@ export function InvestigationWorkspaceView({
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {active.trace_log.map((entry, idx) => (
                   <div key={idx} className="item-row" style={{ cursor: "default" }}>
-                    <span className="mono" style={{ color: "var(--ok)" }}>
+                    <span
+                      className="mono"
+                      style={{
+                        color: "var(--ok)",
+                        overflowWrap: "anywhere",
+                        wordBreak: "break-word",
+                      }}
+                    >
                       {idx + 1}. {String(entry.step ?? "step")}
                     </span>
                     {Array.isArray(entry.rejected_claims) && entry.rejected_claims.length > 0 && (
