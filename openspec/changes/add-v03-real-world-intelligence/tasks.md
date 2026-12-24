@@ -1,0 +1,49 @@
+# Tasks
+
+## M0 Baseline & proposal
+- [ ] Baseline checklist + OpenSpec change validated
+
+## M1 Schema 0007 + RLS
+- [ ] Migration 0007 (corroborations, event fields, polling/leases, run provenance, document embedding model, action dispatches)
+- [ ] ORM models + SQLite registration; RLS on new tables
+- [ ] PG16 upgrade/downgrade/upgrade
+
+## M2 Semantic embeddings
+- [ ] fastembed local backend + hash/provider backends + settings
+- [ ] pgvector ingest/search active model, lazy backfill, reindex CLI
+- [ ] Unit + PG16 real-model integration tests
+
+## M3 Cross-source corroboration & reliability
+- [ ] Source-key independence + near-duplicate clustering + confidence/status
+- [ ] Corroboration persistence in sync/ingest + API contracts/endpoints
+- [ ] Unit + PG tests
+
+## M4 Scheduled polling worker & recovery
+- [ ] Shared connector sync service
+- [ ] Due-source lease scheduler CLI + stale-run recovery
+- [ ] Unit + PG concurrency/recovery tests
+
+## M5 Live grounded investigation
+- [ ] Grounded live LLM path verified (citation rejection/fallback/usage tests)
+- [ ] One bounded real provider call recorded with usage
+
+## M6 Governed action dispatch & verification
+- [ ] Dispatch outbox + HTTP adapter + read-back verification + recovery
+- [ ] Controlled receiver with persistent idempotent store
+- [ ] Unit + PG + concurrent execution tests
+
+## M7 Hardening
+- [ ] RLS verification for new tables (non-owner role)
+- [ ] Concurrency/load tests on PG16
+- [ ] Dependency vulnerability scans recorded
+- [ ] Backup → restore drill on scratch DB with script/evidence
+
+## M8 Live scenario & product
+- [ ] Real GDELT/RSS polling live, corroborated event selected
+- [ ] Full scenario run (seed context → investigation live LLM → recommendation → approval → dispatch → read-back) with JSON evidence
+- [ ] Frontend surfaces updated (corroboration, polling, dispatch receipt) + web/E2E gates
+
+## M9 Docs & verification
+- [ ] Implementation/verification reports with truth tiers
+- [ ] Runbook/limitations/README/OpenSpec validated
+- [ ] Full gates green, commits pushed
