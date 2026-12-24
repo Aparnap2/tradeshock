@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: tradeshock
+          POSTGRES_USER: tradeshock
+          POSTGRES_PASSWORD: tradeshock_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U tradeshock -d tradeshock"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      ENVIRONMENT: test
+      DATABASE_URL: postgresql+psycopg://tradeshock:tradeshock_ci_password@127.0.0.1:5432/tradeshock
+      SESSION_SECRET: ci-session-secret-with-at-least-32-characters-000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install -g @mockoon/cli@9.5.0 @fission-ai/openspec@0.10.0
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run mypy packages apps/api/src
+      - run: uv run alembic -c packages/database/alembic.ini upgrade head
+      - run: uv run alembic -c packages/database/alembic.ini downgrade base
+      - run: uv run alembic -c packages/database/alembic.ini upgrade head
+      - run: uv run pytest --cov
+      - run: uv run python -c "import json; from tradeshock_api.main import app; spec=app.openapi(); assert '/api/v1/health/ready' in spec['paths']; print('OpenAPI OK:', len(spec['paths']), 'paths')"
+      - run: openspec validate --strict --all
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.11.2"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint:web
+      - run: pnpm typecheck:web
+      - run: pnpm test:web
+      - run: pnpm build:web
+      - run: pnpm --filter @tradeshock/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e

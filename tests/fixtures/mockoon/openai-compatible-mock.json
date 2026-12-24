@@ -1,0 +1,150 @@
+{
+  "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220001",
+  "lastMigration": 33,
+  "name": "TradeShock OpenAI-Compatible Mock",
+  "endpointPrefix": "",
+  "latency": 0,
+  "port": 4010,
+  "hostname": "127.0.0.1",
+  "folders": [],
+  "routes": [
+    {
+      "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220010",
+      "type": "http",
+      "documentation": "OpenAI-compatible chat completions endpoint with deterministic scenarios",
+      "method": "post",
+      "endpoint": "v1/chat/completions",
+      "responses": [
+        {
+          "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220011",
+          "body": "{\n  \"id\": \"chatcmpl-mock-ok\",\n  \"object\": \"chat.completion\",\n  \"choices\": [\n    {\n      \"index\": 0,\n      \"message\": {\n        \"role\": \"assistant\",\n        \"content\": \"{\\\"summary\\\": \\\"Supplier port delay detected\\\", \\\"severity\\\": \\\"high\\\"}\"\n      },\n      \"finish_reason\": \"stop\"\n    }\n  ],\n  \"usage\": {\n    \"prompt_tokens\": 42,\n    \"completion_tokens\": 18,\n    \"total_tokens\": 60\n  }\n}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Default valid structured JSON response",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220012",
+          "body": "{\n  \"id\": \"chatcmpl-mock-bad\",\n  \"object\": \"chat.completion\",\n  \"choices\": [\n    {\n      \"index\": 0,\n      \"message\": {\n        \"role\": \"assistant\",\n        \"content\": \"not valid json\"\n      },\n      \"finish_reason\": \"stop\"\n    }\n  ],\n  \"usage\": { \"prompt_tokens\": 10, \"completion_tokens\": 5, \"total_tokens\": 15 }\n}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Malformed structured output",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "header",
+              "modifier": "X-Mock-Scenario",
+              "value": "malformed",
+              "invert": false,
+              "operator": "equals"
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220013",
+          "body": "{ \"error\": { \"message\": \"mock upstream unavailable\" } }",
+          "latency": 0,
+          "statusCode": 503,
+          "label": "Transient 503 error",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "header",
+              "modifier": "X-Mock-Scenario",
+              "value": "error-503",
+              "invert": false,
+              "operator": "equals"
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    },
+    {
+      "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220020",
+      "type": "http",
+      "documentation": "OpenAI-compatible embeddings endpoint",
+      "method": "post",
+      "endpoint": "v1/embeddings",
+      "responses": [
+        {
+          "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220021",
+          "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    { \"object\": \"embedding\", \"index\": 0, \"embedding\": [0.1, 0.2, 0.3, 0.4] }\n  ],\n  \"model\": \"mock-embed-v1\"\n}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Default embedding vector",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null,
+      "streamingMode": null,
+      "streamingInterval": 0
+    }
+  ],
+  "rootChildren": [
+    { "type": "route", "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220010" },
+    { "type": "route", "uuid": "c4f1d2e0-7c41-4e62-9b81-222222220020" }
+  ],
+  "proxyMode": false,
+  "proxyHost": "",
+  "proxyRemovePrefix": false,
+  "tlsOptions": {
+    "enabled": false,
+    "type": "CERT",
+    "pfxPath": "",
+    "certPath": "",
+    "keyPath": "",
+    "caPath": "",
+    "passphrase": ""
+  },
+  "cors": true,
+  "headers": [],
+  "proxyReqHeaders": [],
+  "proxyResHeaders": [],
+  "data": [],
+  "callbacks": []
+}

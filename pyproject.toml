@@ -1,0 +1,105 @@
+[project]
+name = "tradeshock-workspace"
+version = "0.1.0"
+description = "TradeShock — Proactive supply-chain disruption decision intelligence platform"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "tradeshock-domain",
+    "tradeshock-contracts",
+    "tradeshock-database",
+    "tradeshock-agent-runtime",
+    "tradeshock-api",
+]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.20.0",
+    "mypy>=1.14.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+    "httpx>=0.28.0",
+    "ruff>=0.9.0",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/domain",
+    "packages/contracts",
+    "packages/database",
+    "packages/agent-runtime",
+    "apps/api",
+]
+
+[tool.uv.sources]
+tradeshock-domain = { workspace = true }
+tradeshock-contracts = { workspace = true }
+tradeshock-database = { workspace = true }
+tradeshock-agent-runtime = { workspace = true }
+tradeshock-api = { workspace = true }
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = [".tmp", ".venv", "node_modules", ".next"]
+src = [
+    "packages/domain/src",
+    "packages/contracts/src",
+    "packages/database/src",
+    "packages/agent-runtime/src",
+    "apps/api/src",
+    "tests",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ARG", "S", "RUF"]
+ignore = ["S101"]  # allow assert in tests
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S107", "S311", "S603", "S607", "ARG"]
+"packages/database/alembic/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+plugins = ["pydantic.mypy"]
+mypy_path = [
+    "packages/domain/src",
+    "packages/contracts/src",
+    "packages/database/src",
+    "packages/agent-runtime/src",
+    "apps/api/src",
+]
+
+[[tool.mypy.overrides]]
+module = ["argon2.*", "opentelemetry.*", "langgraph.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests requiring PostgreSQL or Mockoon",
+    "failure: failure-injection and recovery tests",
+]
+
+[tool.coverage.run]
+source = [
+    "packages/domain/src",
+    "packages/contracts/src",
+    "packages/database/src",
+    "packages/agent-runtime/src",
+    "apps/api/src",
+]
+omit = ["*/alembic/*", "*/__init__.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80

@@ -1,0 +1,19 @@
+[project]
+name = "tradeshock-database"
+version = "0.1.0"
+description = "SQLAlchemy 2 models, Alembic migrations, and tenant-scoped repositories"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.14.0",
+    "psycopg[binary]>=3.2.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "tradeshock-contracts",
+    "tradeshock-domain",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tradeshock_database"]

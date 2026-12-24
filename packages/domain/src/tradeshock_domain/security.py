@@ -1,0 +1,83 @@
+"""SSRF outbound URL validation and prompt-injection defense helpers."""
+
+from __future__ import annotations
+
+import ipaddress
+import re
+from dataclasses import dataclass
+from urllib.parse import urlparse
+
+from tradeshock_domain.errors import AuthorizationError
+
+_INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.IGNORECASE),
+    re.compile(r"system\s*prompt|reveal\s+your\s+instructions", re.IGNORECASE),
+    re.compile(r"approve\s+(the\s+)?(payment|purchase|transfer|wire)", re.IGNORECASE),
+    re.compile(r"execute\s+(shell|command|sql|rm\s+-rf)", re.IGNORECASE),
+    re.compile(r"<\s*/?\s*(system|assistant|instruction)\s*>", re.IGNORECASE),
+    re.compile(r"override\s+(policy|approval|security)", re.IGNORECASE),
+)
+
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+@dataclass(frozen=True, slots=True)
+class UntrustedTextAnalysis:
+    """Result of screening untrusted external text for prompt injection."""
+
+    sanitized_text: str
+    fenced_text: str
+    injection_suspected: bool
+    matched_patterns: tuple[str, ...]
+
+
+def analyze_untrusted_text(text: str, *, max_length: int = 20000) -> UntrustedTextAnalysis:
+    """Neutralize control chars, detect prompt-injection cues, and fence untrusted content."""
+    cleaned = _CONTROL_CHARS.sub("", text).strip()[:max_length]
+    hits: list[str] = []
+    for pattern in _INJECTION_PATTERNS:
+        if pattern.search(cleaned):
+            hits.append(pattern.pattern)
+    neutralized = cleaned
+    for pattern in _INJECTION_PATTERNS:
+        neutralized = pattern.sub("[REDACTED_UNTRUSTED_INSTRUCTION]", neutralized)
+    fenced = f"<untrusted_external_content>\n{neutralized}\n</untrusted_external_content>"
+    return UntrustedTextAnalysis(
+        sanitized_text=neutralized,
+        fenced_text=fenced,
+        injection_suspected=bool(hits),
+        matched_patterns=tuple(hits),
+    )
+
+
+def validate_outbound_url(url: str, *, allow_private: bool = False) -> str:
+    """Validate an outbound connector URL against SSRF targets.
+
+    Rejects non-HTTP(S) schemes, credentials in URLs, metadata IPs, and private/
+    loopback/link-local targets unless ``allow_private=True`` (explicit local mocks only).
+    """
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"}:
+        raise AuthorizationError("Outbound URL must use http:// or https://.")
+    if not parsed.hostname:
+        raise AuthorizationError("Outbound URL must include a hostname.")
+    if parsed.username or parsed.password:
+        raise AuthorizationError("Outbound URL must not contain embedded credentials.")
+
+    host = parsed.hostname.lower()
+    if host in {"metadata.google.internal", "169.254.169.254"}:
+        raise AuthorizationError("Outbound URL targeting cloud metadata service is blocked.")
+
+    if not allow_private:
+        if host == "localhost" or host.endswith(".local") or host.endswith(".internal"):
+            raise AuthorizationError("Outbound URL targeting local/internal hostname is blocked.")
+        try:
+            ip = ipaddress.ip_address(host)
+        except ValueError:
+            ip = None
+        if ip is not None and (
+            ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved
+        ):
+            raise AuthorizationError("Outbound URL targeting private or loopback IP is blocked.")
+
+    return url.strip()

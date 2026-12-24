@@ -1,0 +1,21 @@
+# Reuses locally cached python:3.12-slim to avoid unnecessary pulls on constrained hosts.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN groupadd --gid 10001 tradeshock && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /bin/sh tradeshock
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock* README.md ./
+COPY packages ./packages
+
+RUN pip install --upgrade pip && \
+    pip install ./packages/domain ./packages/contracts ./packages/database ./packages/agent-runtime
+
+USER 10001:10001
+
+CMD ["python", "-m", "tradeshock_agent_runtime.worker"]

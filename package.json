@@ -1,0 +1,19 @@
+{
+  "name": "tradeshock-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.11.2",
+  "scripts": {
+    "dev:web": "pnpm --filter @tradeshock/web dev",
+    "build:web": "pnpm --filter @tradeshock/web build",
+    "lint:web": "pnpm --filter @tradeshock/web lint",
+    "typecheck:web": "pnpm --filter @tradeshock/web typecheck",
+    "test:web": "pnpm --filter @tradeshock/web test",
+    "test:e2e": "pnpm --filter @tradeshock/web test:e2e",
+    "format:check": "prettier --check \"apps/web/src/**/*.{ts,tsx,css}\" \"apps/web/*.{ts,mjs,json}\" \"tests/fixtures/mockoon/*.json\"",
+    "format": "prettier --write \"apps/web/src/**/*.{ts,tsx,css}\" \"apps/web/*.{ts,mjs,json}\" \"tests/fixtures/mockoon/*.json\""
+  },
+  "devDependencies": {
+    "prettier": "^3.5.0"
+  }
+}

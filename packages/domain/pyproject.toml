@@ -1,0 +1,13 @@
+[project]
+name = "tradeshock-domain"
+version = "0.1.0"
+description = "Pure domain types, ports, RBAC, and deterministic helpers for TradeShock"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tradeshock_domain"]
