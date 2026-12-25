@@ -30,7 +30,7 @@ platform.
 - [x] 1.1 Freeze canonical supplier/site/product/SKU/PO+line/shipment/
   inventory+reorder-threshold/customer-commitment/contract schema and audit
   existing tables against the workflow
-- [ ] 1.2 Reversible migration `0008_supplier_disruption_mvp` for PO lines,
+- [x] 1.2 Reversible migration `0008_supplier_disruption_mvp` for PO lines,
   inventory reorder point, shipment actual delivery date, and RLS
 - [ ] 1.3 ORM, contracts, repository, and API support canonical fields with
   tests
