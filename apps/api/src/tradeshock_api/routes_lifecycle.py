@@ -44,6 +44,11 @@ from tradeshock_api.services_lifecycle import (
 )
 from tradeshock_api.services_monitoring import evaluate_monitoring
 from tradeshock_api.services_rag import ingest_document, retrieve_all_ranked
+from tradeshock_api.services_sandbox import (
+    create_sandbox_run,
+    list_sandbox_runs,
+    reset_sandbox,
+)
 from tradeshock_api.services_stockout import STOCKOUT_MODEL_NAME
 from tradeshock_contracts.api import UsageRecordInput
 from tradeshock_contracts.config import AppSettings
@@ -67,6 +72,10 @@ from tradeshock_contracts.lifecycle import (
     MLModelVersionResponse,
     RecommendationDecisionRequest,
     RecommendationResponse,
+    SandboxResetRequest,
+    SandboxResetResponse,
+    SandboxScenarioCreateRequest,
+    SandboxSkuSnapshot,
     ScenarioCreateRequest,
     ScenarioResponse,
     UsageRecordResponse,
@@ -110,6 +119,7 @@ from tradeshock_domain.normalization import (
 from tradeshock_domain.policies import evaluate_action_policy, verify_approval_binding
 from tradeshock_domain.rag import sanitize_excerpt
 from tradeshock_domain.recommendations import generate_mitigation_options
+from tradeshock_domain.sandbox import SANDBOX_FORMULA_VERSION
 from tradeshock_domain.security import analyze_untrusted_text, validate_outbound_url
 
 router = APIRouter(prefix="/api/v1", tags=["lifecycle"])
@@ -1354,6 +1364,94 @@ async def list_scenarios(
         )
         for r in rows
     ]
+
+
+def _scenario_response(row: ScenarioRunModel) -> ScenarioResponse:
+    return ScenarioResponse(
+        id=row.id,
+        name=row.name,
+        formula_version=row.formula_version,
+        inputs_snapshot=row.inputs_snapshot,
+        outputs_snapshot=row.outputs_snapshot,
+        missing_inputs=list(row.missing_inputs),
+        created_at=row.created_at,
+    )
+
+
+@router.post(
+    "/sandbox/scenarios", response_model=ScenarioResponse, status_code=status.HTTP_201_CREATED
+)
+async def run_sandbox_scenario(
+    body: SandboxScenarioCreateRequest,
+    ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ScenarioResponse:
+    run = await create_sandbox_run(session, ctx.tenant_id, body)
+    await AuditRepository(session).record(
+        event_type="sandbox.scenario_run",
+        outcome="success",
+        correlation_id=ctx.correlation_id,
+        tenant_id=ctx.tenant_id,
+        actor_user_id=ctx.user_id,
+        metadata={
+            "scenario_id": str(run.id),
+            "formula_version": run.formula_version,
+            "delay_days": body.delay_days,
+            "missing_input_count": len(run.missing_inputs),
+        },
+    )
+    await session.commit()
+    return _scenario_response(run)
+
+
+@router.get("/sandbox/scenarios", response_model=list[ScenarioResponse])
+async def list_sandbox_scenarios(
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> list[ScenarioResponse]:
+    rows = await list_sandbox_runs(session, ctx.tenant_id)
+    return [_scenario_response(row) for row in rows]
+
+
+@router.post("/sandbox/reset", response_model=SandboxResetResponse)
+async def reset_sandbox_state(
+    body: SandboxResetRequest,
+    ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> SandboxResetResponse:
+    cleared, skus = await reset_sandbox(
+        session, ctx.tenant_id, seed=body.seed, clear_runs=body.clear_runs
+    )
+    await AuditRepository(session).record(
+        event_type="sandbox.reset",
+        outcome="success",
+        correlation_id=ctx.correlation_id,
+        tenant_id=ctx.tenant_id,
+        actor_user_id=ctx.user_id,
+        metadata={
+            "seed": body.seed,
+            "clear_runs": body.clear_runs,
+            "cleared_runs": cleared,
+        },
+    )
+    await session.commit()
+    return SandboxResetResponse(
+        cleared_runs=cleared,
+        seed=body.seed,
+        formula_version=SANDBOX_FORMULA_VERSION,
+        sku_inputs=[
+            SandboxSkuSnapshot(
+                sku_code=sku.sku_code,
+                available_inventory=sku.available_inventory,
+                avg_daily_demand=sku.avg_daily_demand,
+                open_po_qty=sku.open_po_qty,
+                unit_cost=sku.unit_cost,
+                selling_price=sku.selling_price,
+                currency=sku.currency,
+            )
+            for sku in skus
+        ],
+    )
 
 
 @router.get("/recommendations", response_model=list[RecommendationResponse])

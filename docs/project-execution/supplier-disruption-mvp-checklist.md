@@ -53,7 +53,7 @@ platform.
 ### 4. Procurement scenario sandbox
 - [x] 4.1 Deterministic sandbox engine (delay days, demand multiplier,
   alternative supplier lead time, emergency cost, partial fulfilment)
-- [ ] 4.2 Persist/API sandbox runs with missing-input reporting and
+- [x] 4.2 Persist/API sandbox runs with missing-input reporting and
   non-mutation test
 - [ ] 4.3 Scenario UI inputs/outputs
 

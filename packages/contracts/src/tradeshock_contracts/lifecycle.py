@@ -197,6 +197,50 @@ class ScenarioResponse(StrictModel):
     created_at: datetime
 
 
+class SandboxSkuSnapshot(StrictModel):
+    sku_code: str = Field(min_length=1, max_length=120)
+    available_inventory: Decimal | None = Field(default=None, ge=0)
+    avg_daily_demand: Decimal | None = Field(default=None, ge=0)
+    open_po_qty: Decimal | None = Field(default=None, ge=0)
+    unit_cost: Decimal | None = Field(default=None, ge=0)
+    selling_price: Decimal | None = Field(default=None, ge=0)
+    currency: str | None = Field(default=None, max_length=8)
+
+
+class SandboxScenarioCreateRequest(StrictModel):
+    name: str = Field(default="Procurement sandbox scenario", min_length=1, max_length=120)
+    investigation_id: UUID | None = None
+    delay_days: int = Field(default=14, ge=1, le=365)
+    demand_multiplier: Decimal = Field(default=Decimal("1.0"), gt=0, le=10)
+    alternative_supplier_lead_time_days: int | None = Field(default=None, ge=0, le=365)
+    alternative_supplier_qualified: bool = False
+    emergency_procurement_premium_rate: Decimal = Field(default=Decimal("0.20"), ge=0, le=2)
+    alternative_supplier_premium_rate: Decimal = Field(default=Decimal("0.00"), ge=0, le=1)
+    partial_fulfilment_ratio: Decimal = Field(default=Decimal("1.0"), ge=0, le=1)
+    injected_failure_mode: (
+        Literal[
+            "none",
+            "alternative_supplier_unavailable",
+            "emergency_procurement_unavailable",
+        ]
+        | None
+    ) = None
+    seed: int = Field(default=20261225, ge=0)
+    sku_inputs: list[SandboxSkuSnapshot] = Field(default_factory=list, max_length=50)
+
+
+class SandboxResetRequest(StrictModel):
+    seed: int = Field(default=20261225, ge=0)
+    clear_runs: bool = True
+
+
+class SandboxResetResponse(StrictModel):
+    cleared_runs: int
+    seed: int
+    formula_version: str
+    sku_inputs: list[SandboxSkuSnapshot]
+
+
 class RecommendationResponse(StrictModel):
     id: UUID
     investigation_id: UUID
