@@ -34,5 +34,5 @@
 ## 6. Demonstration & OS release
 - [x] 6.1 Produce a working demo from event detection through verified mitigation
 - [x] 6.2 Add integration acceptance test covering the full workflow
-- [ ] 6.3 Publish reproducible OSS release/verification docs with truth tiers and known limitations
-- [ ] 6.4 Run full backend/web/OpenSpec gates and update master checklist
+- [x] 6.3 Publish reproducible OSS release/verification docs with truth tiers and known limitations
+- [x] 6.4 Run full backend/web/OpenSpec gates and update master checklist
