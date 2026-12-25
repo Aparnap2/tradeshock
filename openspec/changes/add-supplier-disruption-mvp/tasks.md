@@ -29,7 +29,7 @@
 ## 5. Qualification suite
 - [x] 5.1 Create 20–30 deterministic business scenarios with expected outcomes (including all adversarial cases)
 - [x] 5.2 Add automated acceptance tests around the scenario suite
-- [ ] 5.3 Measure detection latency, completion rate, citation validity, calibration, exposure correctness, false positives, reproducibility, recovery, and cost
+- [x] 5.3 Measure detection latency, completion rate, citation validity, calibration, exposure correctness, false positives, reproducibility, recovery, and cost
 
 ## 6. Demonstration & OS release
 - [ ] 6.1 Produce a working demo from event detection through verified mitigation

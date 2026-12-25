@@ -61,7 +61,7 @@ platform.
 - [x] 5.1 20–30 deterministic business scenarios with expected outcomes,
   including adversarial cases
 - [x] 5.2 Automated acceptance tests around the suite
-- [ ] 5.3 Measure detection latency, investigation completion rate, citation
+- [x] 5.3 Measure detection latency, investigation completion rate, citation
   validity, stockout calibration, exposure correctness, false-positive rate,
   scenario reproducibility, restart recovery, and cost per investigation
 
