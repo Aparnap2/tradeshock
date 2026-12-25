@@ -27,7 +27,7 @@ platform.
 - [x] 0.2 Update README/product positioning and decision log for focused ICP
 
 ### 1. Canonical schema & audit
-- [ ] 1.1 Freeze canonical supplier/site/product/SKU/PO+line/shipment/
+- [x] 1.1 Freeze canonical supplier/site/product/SKU/PO+line/shipment/
   inventory+reorder-threshold/customer-commitment/contract schema and audit
   existing tables against the workflow
 - [ ] 1.2 Reversible migration `0008_supplier_disruption_mvp` for PO lines,
