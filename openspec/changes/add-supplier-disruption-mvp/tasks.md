@@ -15,7 +15,7 @@
 - [x] 2.3 Enforce reassessment/no-duplicate behavior and expose lifecycle in API contracts/UI
 
 ## 3. Stockout risk prediction
-- [ ] 3.1 Write stockout prediction contract and evaluation protocol docs
+- [x] 3.1 Write stockout prediction contract and evaluation protocol docs
 - [ ] 3.2 Implement deterministic stockout feature/prediction engine for 7/14/30 days with rule fallback
 - [ ] 3.3 Implement chronological evaluation, baselines, calibration, and promotion gate
 - [ ] 3.4 Persist/register stockout model candidate; add prediction API with explanations and tests
