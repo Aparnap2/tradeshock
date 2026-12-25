@@ -45,6 +45,12 @@ class ConflictError(DomainError):
     code = "conflict"
 
 
+class ValidationError(DomainError):
+    """Raised when domain input fails deterministic validation."""
+
+    code = "validation_failed"
+
+
 class IdempotencyConflictError(ConflictError):
     """Raised when an idempotency key is reused with a different request payload."""
 

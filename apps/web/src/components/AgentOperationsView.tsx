@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  evaluateStockoutCandidate,
   promoteMlModel,
   runSyntheticMlBaseline,
   type InvestigationRow,
@@ -126,19 +127,28 @@ export function AgentOperationsView({
             </p>
           </div>
           {canAdmin && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => void handleRun(runSyntheticMlBaseline)}
-            >
-              Run Synthetic Baseline
-            </button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => void handleRun(evaluateStockoutCandidate)}
+              >
+                Evaluate Stockout Candidate
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => void handleRun(runSyntheticMlBaseline)}
+              >
+                Run Supplier Delay Baseline
+              </button>
+            </div>
           )}
         </div>
         {models.length === 0 ? (
           <EmptyState
             title="No ML candidates registered"
-            description="Run the time-aware pure-Python synthetic baseline to inspect calibration & drift metrics."
+            description="Evaluate the time-aware stockout candidate or run the separate supplier-delay synthetic baseline to inspect calibration and drift metrics."
           />
         ) : (
           <div className="table-wrap">

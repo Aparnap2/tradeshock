@@ -19,6 +19,7 @@ from tradeshock_contracts.supply_chain import (
     InventoryUpsertRequest,
     ProductCreateRequest,
     PurchaseOrderCreateRequest,
+    PurchaseOrderLineInput,
     SeedDemoResponse,
     ShipmentCreateRequest,
     SupplierCreateRequest,
@@ -30,6 +31,7 @@ from tradeshock_database.supply_chain_models import (
     InventoryPositionModel,
     MaterialModel,
     ProductModel,
+    PurchaseOrderLineModel,
     PurchaseOrderModel,
     RecordVersionModel,
     ShipmentModel,
@@ -363,41 +365,108 @@ class SupplyChainRepository(TenantScopedRepository):
         rows = (await self._session.execute(stmt)).all()
         return [(r[0], r[1]) for r in rows]
 
-    async def create_purchase_order(self, req: PurchaseOrderCreateRequest) -> PurchaseOrderModel:
+    async def create_purchase_order(
+        self, req: PurchaseOrderCreateRequest
+    ) -> tuple[PurchaseOrderModel, list[PurchaseOrderLineModel]]:
         await self._require_supplier(req.supplier_id)
-        await self._require_sku(req.sku_id)
-        currency = normalize_currency_code(req.currency)
-        total = (
-            (req.quantity * req.unit_cost).quantize(Decimal("0.0001"))
-            if req.quantity is not None and req.unit_cost is not None
-            else None
+        raw_lines = (
+            list(req.lines)
+            if req.lines is not None
+            else [
+                PurchaseOrderLineInput(
+                    line_number=1,
+                    sku_id=req.sku_id,
+                    quantity=req.quantity,
+                    unit_cost=req.unit_cost,
+                    currency=req.currency,
+                    expected_delivery_date=req.expected_delivery_date,
+                )
+            ]
         )
-        quality = score_record_quality(
-            required_fields={
-                "quantity": req.quantity,
-                "unit_cost": req.unit_cost,
-                "currency": currency,
-                "expected_delivery_date": req.expected_delivery_date,
-            }
-        )
+        assert raw_lines[0].sku_id is not None
+        seen_line_numbers: set[int] = set()
+        for idx, line in enumerate(raw_lines, start=1):
+            await self._require_sku(line.sku_id)
+            line_number = line.line_number if line.line_number is not None else idx
+            if line_number in seen_line_numbers:
+                raise ValueError("Duplicate purchase order line numbers.")
+            seen_line_numbers.add(line_number)
+
+        prepared: list[PurchaseOrderLineModel] = []
+        all_totals_known = True
+        combined_missing: set[str] = set()
+        for idx, line in enumerate(raw_lines, start=1):
+            line_currency = normalize_currency_code(line.currency)
+            line_total = (
+                (line.quantity * line.unit_cost).quantize(Decimal("0.0001"))
+                if line.quantity is not None and line.unit_cost is not None
+                else None
+            )
+            if line_total is None:
+                all_totals_known = False
+            quality = score_record_quality(
+                required_fields={
+                    "quantity": line.quantity,
+                    "unit_cost": line.unit_cost,
+                    "currency": line_currency,
+                    "expected_delivery_date": line.expected_delivery_date,
+                }
+            )
+            combined_missing.update(quality.missing_fields)
+            prepared.append(
+                PurchaseOrderLineModel(
+                    id=uuid4(),
+                    tenant_id=self._tenant_id,
+                    line_number=line.line_number if line.line_number is not None else idx,
+                    sku_id=line.sku_id,
+                    quantity=line.quantity,
+                    unit_cost=line.unit_cost,
+                    currency=line_currency,
+                    total_value=line_total,
+                    expected_delivery_date=line.expected_delivery_date,
+                    missing_fields=list(quality.missing_fields),
+                    is_synthetic=req.is_synthetic,
+                )
+            )
+
+        prepared.sort(key=lambda line: line.line_number)
+        first = prepared[0]
         po = PurchaseOrderModel(
             id=uuid4(),
             tenant_id=self._tenant_id,
             po_number=req.po_number.strip(),
             supplier_id=req.supplier_id,
-            sku_id=req.sku_id,
-            quantity=req.quantity,
-            unit_cost=req.unit_cost,
-            currency=currency,
-            total_value=total,
-            expected_delivery_date=req.expected_delivery_date,
+            sku_id=first.sku_id,
+            quantity=first.quantity,
+            unit_cost=first.unit_cost,
+            currency=first.currency,
+            total_value=(
+                sum(
+                    (ln.total_value for ln in prepared if ln.total_value is not None),
+                    Decimal("0.0000"),
+                )
+                if all_totals_known
+                else None
+            ),
+            expected_delivery_date=min(
+                (
+                    ln.expected_delivery_date
+                    for ln in prepared
+                    if ln.expected_delivery_date is not None
+                ),
+                default=None,
+            ),
             status=req.status,
-            missing_fields=list(quality.missing_fields),
+            missing_fields=sorted(combined_missing),
             is_synthetic=req.is_synthetic,
         )
         self._session.add(po)
         await self._session.flush()
-        return po
+        for prepared_line in prepared:
+            prepared_line.purchase_order_id = po.id
+            self._session.add(prepared_line)
+        await self._session.flush()
+        return po, prepared
 
     async def list_purchase_orders(self) -> list[PurchaseOrderModel]:
         stmt = (
@@ -406,6 +475,32 @@ class SupplyChainRepository(TenantScopedRepository):
             .order_by(PurchaseOrderModel.created_at.desc())
         )
         return list((await self._session.execute(stmt)).scalars().all())
+
+    async def list_purchase_order_lines(
+        self, purchase_order_ids: list[UUID] | None = None
+    ) -> list[PurchaseOrderLineModel]:
+        stmt = select(PurchaseOrderLineModel).where(
+            PurchaseOrderLineModel.tenant_id == self._tenant_id
+        )
+        if purchase_order_ids is not None:
+            if not purchase_order_ids:
+                return []
+            stmt = stmt.where(PurchaseOrderLineModel.purchase_order_id.in_(purchase_order_ids))
+        stmt = stmt.order_by(
+            PurchaseOrderLineModel.purchase_order_id.asc(),
+            PurchaseOrderLineModel.line_number.asc(),
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def list_purchase_orders_with_lines(
+        self,
+    ) -> list[tuple[PurchaseOrderModel, list[PurchaseOrderLineModel]]]:
+        pos = await self.list_purchase_orders()
+        lines = await self.list_purchase_order_lines([po.id for po in pos])
+        grouped: dict[UUID, list[PurchaseOrderLineModel]] = {}
+        for line in lines:
+            grouped.setdefault(line.purchase_order_id, []).append(line)
+        return [(po, grouped.get(po.id, [])) for po in pos]
 
     async def upsert_inventory(self, req: InventoryUpsertRequest) -> InventoryPositionModel:
         await self._require_sku(req.sku_id)
@@ -434,6 +529,7 @@ class SupplyChainRepository(TenantScopedRepository):
                 reserved_qty=req.reserved_qty,
                 avg_daily_demand=req.avg_daily_demand,
                 safety_stock_days=req.safety_stock_days,
+                reorder_point=req.reorder_point,
                 missing_fields=list(quality.missing_fields),
                 is_synthetic=req.is_synthetic,
             )
@@ -443,6 +539,7 @@ class SupplyChainRepository(TenantScopedRepository):
             existing.reserved_qty = req.reserved_qty
             existing.avg_daily_demand = req.avg_daily_demand
             existing.safety_stock_days = req.safety_stock_days
+            existing.reorder_point = req.reorder_point
             existing.missing_fields = list(quality.missing_fields)
         await self._session.flush()
         return existing
@@ -473,6 +570,7 @@ class SupplyChainRepository(TenantScopedRepository):
             origin_port=req.origin_port.upper() if req.origin_port else None,
             dest_port=req.dest_port.upper() if req.dest_port else None,
             eta_date=req.eta_date,
+            actual_delivery_date=req.actual_delivery_date,
             status=req.status,
             is_synthetic=req.is_synthetic,
         )
@@ -553,7 +651,7 @@ class SupplyChainRepository(TenantScopedRepository):
                 )
             )
             inv_created += 1
-            po = await self.create_purchase_order(
+            po, _ = await self.create_purchase_order(
                 PurchaseOrderCreateRequest(
                     po_number=b.po_number,
                     supplier_id=sup_id,

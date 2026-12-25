@@ -184,8 +184,14 @@ export function DecisionsApprovalsView({
                     <td>
                       <strong className="mono">{act.action_type}</strong>
                       <div className="mono" style={{ color: "var(--muted)" }}>
-                        {act.dry_run ? "dry-run sandbox" : "mock dispatch"} · {act.attempts} att
+                        {act.dry_run ? "dry-run sandbox" : "http receiver dispatch"} ·{" "}
+                        {act.attempts} att
                       </div>
+                      {act.dispatch?.receipt_id && (
+                        <div className="mono" style={{ color: "var(--ok)", fontSize: 11 }}>
+                          receipt {act.dispatch.receipt_id.slice(0, 14)}… ({act.dispatch.status})
+                        </div>
+                      )}
                     </td>
                     <td className="mono" style={{ color: "var(--accent)" }}>
                       {act.payload_hash.slice(0, 12)}…

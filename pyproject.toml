@@ -23,6 +23,9 @@ dev = [
     "ruff>=0.9.0",
 ]
 
+[tool.uv]
+build-constraint-dependencies = ["pathspec<1"]
+
 [tool.uv.workspace]
 members = [
     "packages/domain",
@@ -76,7 +79,7 @@ mypy_path = [
 ]
 
 [[tool.mypy.overrides]]
-module = ["argon2.*", "opentelemetry.*", "langgraph.*"]
+module = ["argon2.*", "opentelemetry.*", "langgraph.*", "fastembed.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -91,6 +94,7 @@ markers = [
 ]
 
 [tool.coverage.run]
+core = "sysmon"
 source = [
     "packages/domain/src",
     "packages/contracts/src",

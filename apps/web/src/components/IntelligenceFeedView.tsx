@@ -2,9 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import {
+  fetchEventCorroborations,
   fetchEventExposure,
   ingestEvent,
   reviewEvent,
+  type EventCorroborationRow,
   type EventRow,
   type ExposureData,
 } from "@/lib/api";
@@ -42,6 +44,7 @@ export function IntelligenceFeedView({
   const [category, setCategory] = useState<string>("all");
   const [selected, setSelected] = useState<EventRow | null>(null);
   const [exposure, setExposure] = useState<ExposureData | null>(null);
+  const [corroborations, setCorroborations] = useState<EventCorroborationRow[]>([]);
   const [loadingExposure, setLoadingExposure] = useState(false);
 
   const [showIngest, setShowIngest] = useState(false);
@@ -63,10 +66,15 @@ export function IntelligenceFeedView({
   async function openDrawer(ev: EventRow) {
     setSelected(ev);
     setExposure(null);
+    setCorroborations([]);
     setLoadingExposure(true);
     try {
-      const data = await fetchEventExposure(ev.id);
+      const [data, corrobRows] = await Promise.all([
+        fetchEventExposure(ev.id),
+        fetchEventCorroborations(ev.id).catch(() => []),
+      ]);
       setExposure(data);
+      setCorroborations(corrobRows);
     } catch (err) {
       onError(err instanceof Error ? err.message : "Failed to load exposure mapping.");
     } finally {
@@ -107,8 +115,8 @@ export function IntelligenceFeedView({
           <div>
             <h2 className="panel-title">External Intelligence Feed</h2>
             <p className="panel-sub">
-              Normalized, deduplicated, prompt-injection screened signals (live connectors not yet
-              wired)
+              Normalized, deduplicated, corroborated, prompt-injection screened signals (GDELT bulk,
+              RSS, JSON &amp; synthetic)
             </p>
           </div>
           {canWrite && (
@@ -303,6 +311,11 @@ export function IntelligenceFeedView({
               <Badge tone="crit">prompt injection detected &amp; redacted</Badge>
             )}
             {selected.is_synthetic && <Badge tone="warn">synthetic fixture</Badge>}
+            {selected.corroboration_status && (
+              <Badge tone={selected.corroboration_status === "corroborated" ? "ok" : "neutral"}>
+                {selected.corroboration_status} ({selected.independent_source_count ?? 1} src)
+              </Badge>
+            )}
           </div>
 
           <dl className="dl-kv">
@@ -310,11 +323,36 @@ export function IntelligenceFeedView({
             <dd className="mono">{selected.countries.join(", ") || "None detected"}</dd>
             <dt>Port Codes</dt>
             <dd className="mono">{selected.port_codes.join(", ") || "None detected"}</dd>
+            <dt>Corroboration</dt>
+            <dd className="num">{selected.corroboration_score ?? "—"}</dd>
             <dt>Published</dt>
             <dd className="mono">{selected.published_at ?? "Not provided"}</dd>
             <dt>Retrieved</dt>
             <dd className="mono">{selected.retrieved_at}</dd>
           </dl>
+
+          {corroborations.length > 0 && (
+            <div className="panel" style={{ background: "var(--surface)" }}>
+              <h3 className="panel-title" style={{ marginBottom: 8 }}>
+                Corroborating Observations ({corroborations.length})
+              </h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {corroborations.map((obs) => (
+                  <div key={obs.id} className="item-row" style={{ cursor: "default" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                      <strong className="mono">{obs.source_domain ?? obs.source_key}</strong>
+                      <Badge tone={obs.match_kind === "origin" ? "info" : "ok"}>
+                        {obs.match_kind} · rel {obs.reliability_score} · sim {obs.similarity_score}
+                      </Badge>
+                    </div>
+                    <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                      {obs.observed_title}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {canWrite && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

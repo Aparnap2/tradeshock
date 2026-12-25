@@ -1,0 +1,21 @@
+{
+  "recorded_at": "2026-12-24T06:04:36.971776+00:00",
+  "fixture_scope": "synthetic_validation_only",
+  "engine_mode": "LIVE_LLM",
+  "summary": "The closure of berths at Kaohsiung (TWKHH) is causing delays for outbound container vessels.",
+  "cited_evidence_id": "4a716760-361a-4778-98dc-a8aef5d9afbf",
+  "total_tokens": 275,
+  "failure_reason": null,
+  "rejected_claims": [],
+  "usage_records": [
+    {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "operation": "chat_completion",
+      "input_tokens": 184,
+      "output_tokens": 91,
+      "latency_ms": 644,
+      "status": "succeeded"
+    }
+  ]
+}

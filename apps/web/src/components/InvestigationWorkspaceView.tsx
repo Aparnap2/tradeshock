@@ -8,10 +8,12 @@ export function InvestigationWorkspaceView({
   investigations,
   events,
   onOpenDecisions,
+  onReassess,
 }: {
   investigations: InvestigationRow[];
   events: EventRow[];
   onOpenDecisions: () => void;
+  onReassess?: (investigationId: string) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(investigations[0]?.id ?? null);
   const active = investigations.find((i) => i.id === selectedId) ?? investigations[0] ?? null;
@@ -53,7 +55,9 @@ export function InvestigationWorkspaceView({
             >
               <strong style={{ fontSize: 12.5 }}>{ev?.title ?? inv.event_id.slice(0, 8)}</strong>
               <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-                <Badge tone={severityTone(inv.status)}>{inv.status}</Badge>
+                <Badge tone={severityTone(inv.lifecycle_phase ?? inv.status)}>
+                  {inv.lifecycle_phase ?? inv.status}
+                </Badge>
                 <Badge tone="neutral">conf {inv.confidence}</Badge>
                 {inv.has_conflicts && <Badge tone="warn">conflict</Badge>}
               </div>
@@ -79,25 +83,52 @@ export function InvestigationWorkspaceView({
                 </p>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <Badge tone={severityTone(active.status)}>{active.status}</Badge>
+                <Badge tone={severityTone(active.lifecycle_phase ?? active.status)}>
+                  phase {active.lifecycle_phase ?? active.status}
+                </Badge>
                 {active.has_conflicts && <Badge tone="warn">Conflicts Preserved</Badge>}
                 <button type="button" className="btn btn-sm" onClick={onOpenDecisions}>
                   Review Decisions
                 </button>
+                {onReassess && active && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => onReassess(active.id)}
+                  >
+                    Reassess investigation
+                  </button>
+                )}
               </div>
             </div>
 
             <div className="banner banner-warn" style={{ marginBottom: 12 }}>
               <span>
-                <strong>Interpretation boundary:</strong> The summary below is produced by the
-                bounded <span className="mono">MOCK_LLM</span> synthesizer and strictly separated
-                from deterministic exposure and financial records.
+                <strong>Interpretation boundary:</strong> The summary below is produced by{" "}
+                <span className="mono">{active.engine_mode ?? "MOCK_LLM"}</span> synthesis and
+                strictly separated from deterministic exposure and financial records.
               </span>
             </div>
 
             <p style={{ margin: "0 0 12px", fontSize: 13.5, color: "var(--text)" }}>
               {active.summary}
             </p>
+            <p style={{ margin: "0 0 12px" }}>
+              <Badge tone="info">stage {active.stage ?? active.status}</Badge>{" "}
+              <Badge tone="neutral">engine {active.engine_mode ?? "MOCK_LLM"}</Badge>{" "}
+              {(active.stages_completed ?? []).map((stage) => (
+                <Badge key={stage} tone="ok">
+                  {stage}
+                </Badge>
+              ))}
+              {active.resumed_from_checkpoint && <Badge tone="warn">resumed from checkpoint</Badge>}
+              {active.failure_reason && <Badge tone="crit">{active.failure_reason}</Badge>}
+            </p>
+            {active.lifecycle_reason && (
+              <p className="panel-sub" style={{ margin: "0 0 12px" }}>
+                Lifecycle reason: {active.lifecycle_reason}
+              </p>
+            )}
 
             <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
               <div className="kpi-card">
@@ -170,7 +201,14 @@ export function InvestigationWorkspaceView({
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {active.trace_log.map((entry, idx) => (
                   <div key={idx} className="item-row" style={{ cursor: "default" }}>
-                    <span className="mono" style={{ color: "var(--ok)" }}>
+                    <span
+                      className="mono"
+                      style={{
+                        color: "var(--ok)",
+                        overflowWrap: "anywhere",
+                        wordBreak: "break-word",
+                      }}
+                    >
                       {idx + 1}. {String(entry.step ?? "step")}
                     </span>
                     {Array.isArray(entry.rejected_claims) && entry.rejected_claims.length > 0 && (

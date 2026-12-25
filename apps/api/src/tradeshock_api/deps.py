@@ -9,6 +9,7 @@ from fastapi import Depends, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tradeshock_agent_runtime.embeddings import EmbeddingBackend
 from tradeshock_api.auth import LocalAuthProvider
 from tradeshock_api.observability import correlation_id_var, tenant_id_var
 from tradeshock_contracts.config import AppSettings
@@ -26,6 +27,11 @@ def get_settings(request: Request) -> AppSettings:
 def get_db_handle(request: Request) -> DatabaseHandle:
     """Retrieve DatabaseHandle attached to app state."""
     return request.app.state.db_handle  # type: ignore[no-any-return]
+
+
+def get_embedding_backend(request: Request) -> EmbeddingBackend:
+    """Retrieve the configured embedding backend attached to app state."""
+    return request.app.state.embedding_backend  # type: ignore[no-any-return]
 
 
 async def get_db_session(

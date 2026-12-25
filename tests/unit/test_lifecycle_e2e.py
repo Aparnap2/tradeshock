@@ -259,6 +259,7 @@ def _cfg() -> AppSettings:
     return AppSettings(
         environment=Environment.TEST,
         database_url="sqlite+aiosqlite:///:memory:",
+        embedding_backend="hash",
         session_secret="test-secret-value-at-least-32-characters-long",  # type: ignore[arg-type]
         argon2_time_cost=1,
         argon2_memory_cost_kib=8192,

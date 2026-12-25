@@ -14,11 +14,13 @@ from tradeshock_contracts.api import StrictModel
 
 class EventSourceCreateRequest(StrictModel):
     name: str = Field(min_length=1, max_length=120)
-    source_type: Literal["http_json", "rss", "manual", "synthetic"] = "manual"
+    source_type: Literal["http_json", "rss", "gdelt", "manual", "synthetic"] = "manual"
     endpoint_url: str | None = None
     reliability_score: Decimal = Field(default=Decimal("0.70"), ge=Decimal("0"), le=Decimal("1"))
     license_note: str = Field(default="synthetic", max_length=200)
+    connector_config: dict[str, Any] = Field(default_factory=dict)
     is_synthetic: bool = False
+    poll_interval_seconds: int | None = Field(default=None, ge=10, le=86400)
 
 
 class EventSourceResponse(StrictModel):
@@ -31,6 +33,13 @@ class EventSourceResponse(StrictModel):
     status: str
     is_synthetic: bool
     last_polled_at: datetime | None
+    connector_config: dict[str, Any] = Field(default_factory=dict)
+    last_error: str | None = None
+    consecutive_failures: int = 0
+    poll_interval_seconds: int | None = None
+    next_poll_at: datetime | None = None
+    poll_lease_owner: str | None = None
+    poll_lease_expires_at: datetime | None = None
 
 
 class EventIngestRequest(StrictModel):
@@ -68,6 +77,27 @@ class EventResponse(StrictModel):
     retrieved_at: datetime
     is_synthetic: bool
     deduplicated: bool = False
+    normalized_title: str = ""
+    language: str = "en"
+    source_reliability: Decimal | None = None
+    source_id: UUID | None = None
+    source_url: str | None = None
+    corroboration_status: str = "single_source"
+    independent_source_count: int = 1
+    corroboration_score: Decimal | None = None
+
+
+class EventCorroborationResponse(StrictModel):
+    id: UUID
+    source_id: UUID | None
+    source_key: str
+    source_domain: str | None
+    source_url: str | None
+    observed_title: str
+    observed_at: datetime
+    reliability_score: Decimal
+    similarity_score: Decimal
+    match_kind: str
 
 
 class ExposureMatchResponse(StrictModel):
@@ -103,6 +133,11 @@ class InvestigationCreateRequest(StrictModel):
     include_conflict_demo: bool = False
 
 
+class InvestigationReassessRequest(StrictModel):
+    reason: str = Field(default="manual_reassessment", max_length=300)
+    disruption_days: int | None = Field(default=None, ge=1, le=365)
+
+
 class EvidenceResponse(StrictModel):
     id: UUID
     source_type: str
@@ -128,6 +163,14 @@ class InvestigationResponse(StrictModel):
     trace_log: list[dict[str, Any]]
     evidence: list[EvidenceResponse] = Field(default_factory=list)
     created_at: datetime
+    stage: str = "received"
+    engine_mode: str = "MOCK_LLM"
+    heartbeat_at: datetime | None = None
+    failure_reason: str | None = None
+    stages_completed: list[str] = Field(default_factory=list)
+    resumed_from_checkpoint: bool = False
+    lifecycle_phase: str = "detected"
+    lifecycle_reason: str | None = None
 
 
 class ScenarioCreateRequest(StrictModel):
@@ -152,6 +195,50 @@ class ScenarioResponse(StrictModel):
     outputs_snapshot: dict[str, Any]
     missing_inputs: list[str]
     created_at: datetime
+
+
+class SandboxSkuSnapshot(StrictModel):
+    sku_code: str = Field(min_length=1, max_length=120)
+    available_inventory: Decimal | None = Field(default=None, ge=0)
+    avg_daily_demand: Decimal | None = Field(default=None, ge=0)
+    open_po_qty: Decimal | None = Field(default=None, ge=0)
+    unit_cost: Decimal | None = Field(default=None, ge=0)
+    selling_price: Decimal | None = Field(default=None, ge=0)
+    currency: str | None = Field(default=None, max_length=8)
+
+
+class SandboxScenarioCreateRequest(StrictModel):
+    name: str = Field(default="Procurement sandbox scenario", min_length=1, max_length=120)
+    investigation_id: UUID | None = None
+    delay_days: int = Field(default=14, ge=1, le=365)
+    demand_multiplier: Decimal = Field(default=Decimal("1.0"), gt=0, le=10)
+    alternative_supplier_lead_time_days: int | None = Field(default=None, ge=0, le=365)
+    alternative_supplier_qualified: bool = False
+    emergency_procurement_premium_rate: Decimal = Field(default=Decimal("0.20"), ge=0, le=2)
+    alternative_supplier_premium_rate: Decimal = Field(default=Decimal("0.00"), ge=0, le=1)
+    partial_fulfilment_ratio: Decimal = Field(default=Decimal("1.0"), ge=0, le=1)
+    injected_failure_mode: (
+        Literal[
+            "none",
+            "alternative_supplier_unavailable",
+            "emergency_procurement_unavailable",
+        ]
+        | None
+    ) = None
+    seed: int = Field(default=20261225, ge=0)
+    sku_inputs: list[SandboxSkuSnapshot] = Field(default_factory=list, max_length=50)
+
+
+class SandboxResetRequest(StrictModel):
+    seed: int = Field(default=20261225, ge=0)
+    clear_runs: bool = True
+
+
+class SandboxResetResponse(StrictModel):
+    cleared_runs: int
+    seed: int
+    formula_version: str
+    sku_inputs: list[SandboxSkuSnapshot]
 
 
 class RecommendationResponse(StrictModel):
@@ -194,6 +281,22 @@ class ActionExecuteRequest(StrictModel):
     dry_run: bool = True
 
 
+class ActionDispatchResponse(StrictModel):
+    id: UUID
+    action_id: UUID
+    idempotency_key: str
+    target_url: str
+    payload_hash: str
+    status: str
+    attempts: int
+    last_status_code: int | None
+    receipt_id: str | None
+    response_json: dict[str, Any]
+    last_error: str | None
+    dispatched_at: datetime | None
+    verified_at: datetime | None
+
+
 class ActionResponse(StrictModel):
     id: UUID
     recommendation_id: UUID | None
@@ -212,6 +315,7 @@ class ActionResponse(StrictModel):
     attempts: int
     last_error: str | None
     created_at: datetime
+    dispatch: ActionDispatchResponse | None = None
 
 
 class MLModelVersionResponse(StrictModel):

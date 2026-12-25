@@ -139,6 +139,8 @@ body {
   transition:
     background 120ms ease,
     color 120ms ease;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 
 .nav-item:hover {
@@ -559,6 +561,8 @@ body {
 /* List Items */
 .item-row {
   width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: left;
   background: var(--bg-elevated);
   border: 1px solid var(--border);

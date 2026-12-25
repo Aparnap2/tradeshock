@@ -59,11 +59,15 @@ describe("WorkspaceShell", () => {
       expect(screen.getByText("Acme Imports")).toBeInTheDocument();
       expect(screen.getByText("No supply-chain data or signals yet")).toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: "Intelligence Feed" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Global Intelligence/ })).toBeInTheDocument();
     expect(
-      screen.getAllByRole("button", { name: "Decisions & Approvals" }).length,
+      screen.getAllByRole("link", { name: /Decision Workspace/ }).length,
     ).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("button", { name: "Agent Operations" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Models & Evaluation/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Monitoring & Alerts/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Business Exposure/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Reports/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Settings/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Seed synthetic supply chain" })).toBeInTheDocument();
   });
 });

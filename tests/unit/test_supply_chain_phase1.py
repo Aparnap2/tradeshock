@@ -103,6 +103,7 @@ _make_db = make_sqlite_test_db
 def _cfg() -> AppSettings:
     return AppSettings(
         environment=Environment.TEST,
+        embedding_backend="hash",
         database_url="sqlite+aiosqlite:///:memory:",
         session_secret="test-secret-value-at-least-32-characters-long",  # type: ignore[arg-type]
         argon2_time_cost=1,
