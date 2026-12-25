@@ -36,7 +36,7 @@ platform.
   tests
 
 ### 2. Canonical lifecycle
-- [ ] 2.1 Pure lifecycle phase/transition module with tests
+- [x] 2.1 Pure lifecycle phase/transition module with tests
 - [ ] 2.2 Persist canonical phase and advance through ingest, investigation,
   approval, dispatch, and verification
 - [ ] 2.3 Reassessment/no-duplicate enforcement; expose lifecycle in API and UI

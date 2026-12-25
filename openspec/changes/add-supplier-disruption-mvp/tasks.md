@@ -10,7 +10,7 @@
 - [x] 1.3 Update ORM/contracts/repository/API for canonical fields with tests
 
 ## 2. Canonical lifecycle
-- [ ] 2.1 Define lifecycle phase transitions in a pure domain module with tests
+- [x] 2.1 Define lifecycle phase transitions in a pure domain module with tests
 - [ ] 2.2 Persist canonical phase on investigations and advance it through ingest, investigation, approval, dispatch, and verification
 - [ ] 2.3 Enforce reassessment/no-duplicate behavior and expose lifecycle in API contracts/UI
 
