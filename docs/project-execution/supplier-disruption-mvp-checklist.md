@@ -67,7 +67,7 @@ platform.
 
 ### 6. Demonstration & OSS release
 - [x] 6.1 Working demo from event detection through verified mitigation
-- [ ] 6.2 Integration acceptance test covering full workflow
+- [x] 6.2 Integration acceptance test covering full workflow
 - [ ] 6.3 Reproducible OSS release/verification docs with truth tiers and known
   limitations
 - [ ] 6.4 Full backend, web, and OpenSpec gates; update master checklist
