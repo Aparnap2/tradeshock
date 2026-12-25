@@ -56,7 +56,7 @@ async function main() {
   });
 
   await page.goto(WEB_URL, { waitUntil: "domcontentloaded" });
-  await page.getByText("Ready").waitFor({ timeout: 15000 });
+  await page.getByText("Ready").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(600);
   await page.screenshot({
     path: path.join(ASSETS_DIR, "01-signin-and-readiness.png"),
@@ -66,13 +66,13 @@ async function main() {
   await page.getByLabel("Work Email").fill(DEMO_EMAIL);
   await page.getByLabel("Password").fill(DEMO_PASSWORD);
   await page.locator('button[type="submit"]').click();
-  await page.getByText("No supply-chain data or signals yet").waitFor({ timeout: 15000 });
+  await page.getByText("No supply-chain data or signals yet").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(400);
 
   await page.getByRole("button", { name: "Seed synthetic supply chain" }).click();
-  await page.getByText("No external signals ingested").waitFor({ timeout: 15000 });
+  await page.getByText("No external signals ingested").first().waitFor({ timeout: 15000 });
   await page.getByRole("button", { name: "Ingest synthetic port disruption" }).click();
-  await page.getByText("Kaohsiung port shutdown disrupts TWKHH cargo").waitFor({ timeout: 15000 });
+  await page.getByText("Kaohsiung port shutdown disrupts TWKHH cargo").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(600);
   await page.screenshot({
     path: path.join(ASSETS_DIR, "02-command-center-seeded.png"),
@@ -105,7 +105,7 @@ async function main() {
 
   // Trigger investigation -> lands on Investigation Workspace
   await page.getByRole("button", { name: "Investigate" }).first().click();
-  await page.getByText("Conflicts Preserved").waitFor({ timeout: 15000 });
+  await page.getByText("Conflicts Preserved").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(600);
   await page.screenshot({
     path: path.join(ASSETS_DIR, "03-investigation-evidence.png"),
@@ -113,14 +113,14 @@ async function main() {
   });
 
   // Supply Network sanity check
-  await page.getByRole("button", { name: "Supply Network" }).first().click();
+  await page.getByRole("link", { name: /Suppliers/ }).first().click();
   await page.waitForTimeout(400);
 
   // Run scenario comparison
-  await page.getByRole("button", { name: "Scenarios" }).first().click();
+  await page.getByRole("link", { name: /Scenarios & Forecasts/ }).first().click();
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: "Run Comparison" }).click();
-  await page.getByText("Q1 Supplier Outage Sensitivity").waitFor({ timeout: 15000 });
+  await page.getByText("Q1 Supplier Outage Sensitivity").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
   await page.screenshot({
     path: path.join(ASSETS_DIR, "04-scenarios.png"),
@@ -128,7 +128,7 @@ async function main() {
   });
 
   // Decisions & Approvals: queue -> approve -> execute dry-run -> verify
-  await page.getByRole("button", { name: "Decisions & Approvals" }).first().click();
+  await page.getByRole("link", { name: /Decision Workspace/ }).first().click();
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: "Queue Approval Request" }).first().click();
   await page.getByRole("button", { name: "Approve" }).first().waitFor({ timeout: 15000 });
@@ -142,9 +142,9 @@ async function main() {
     fullPage: true,
   });
 
-  // Agent Operations
-  await page.getByRole("button", { name: "Agent Operations" }).first().click();
-  await page.getByText("LangGraph Runs").waitFor({ timeout: 15000 });
+  // Agent Operations (rendered inside the Models view)
+  await page.getByRole("link", { name: /Models & Evaluation/ }).first().click();
+  await page.getByText("LangGraph Runs").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(400);
   await page.screenshot({
     path: path.join(ASSETS_DIR, "07-agent-operations.png"),
@@ -152,8 +152,8 @@ async function main() {
   });
 
   // Actual Audit & Governance Explorer
-  await page.getByRole("button", { name: "Audit & Governance" }).first().click();
-  await page.getByText("Audit & Governance Explorer").waitFor({ timeout: 15000 });
+  await page.getByRole("link", { name: /Audit & Governance/ }).first().click();
+  await page.getByText("Audit & Governance Explorer").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
   await page.screenshot({
     path: path.join(ASSETS_DIR, "04-audit-trail.png"),

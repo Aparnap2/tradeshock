@@ -29,3 +29,7 @@ synthetic demo dataset and never claims real-world accuracy.
 The demo is executed by
 [`scripts/capture-e2e-demo.mjs`](../../scripts/capture-e2e-demo.mjs),
 which captures UI screenshots and a WebM video under `docs/assets/`.
+The current evidence set (regenerated 2026-12-25) is:
+
+- `docs/assets/01-signin-and-readiness.png` … `docs/assets/08-laptop-command-center.png` (control-tower walkthrough, responsive viewports included)
+- `docs/assets/e2e-demo.webm` (full recording)

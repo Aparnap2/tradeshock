@@ -78,6 +78,25 @@ Drop for this stage: Kubernetes, microservices (keep a modular monolith), Redis/
 
 ---
 
+## Supplier Disruption Response MVP — Demo Evidence
+
+The Supplier Disruption Response MVP (deterministic procurement sandbox, stockout prediction surface, deterministic scenario suite, qualification metrics, and demo walkthrough) has a fresh control-tower recording, regenerated on 2026-12-25 with the current UI. All demo data is synthetic; no real supplier communication or real-world accuracy is claimed.
+
+| Step | Evidence |
+| --- | --- |
+| Sign-in / readiness | [`docs/assets/01-signin-and-readiness.png`](docs/assets/01-signin-and-readiness.png) |
+| Seeded command center + synthetic disruption ingest | [`docs/assets/02-command-center-seeded.png`](docs/assets/02-command-center-seeded.png) |
+| Investigation with preserved conflicts | [`docs/assets/03-investigation-evidence.png`](docs/assets/03-investigation-evidence.png) |
+| Scenario comparison + procurement sandbox outputs | [`docs/assets/04-scenarios.png`](docs/assets/04-scenarios.png) |
+| Decisions → approve → dry-run → verified | [`docs/assets/04-decisions-approvals.png`](docs/assets/04-decisions-approvals.png) |
+| Agent operations (LangGraph runs) | [`docs/assets/07-agent-operations.png`](docs/assets/07-agent-operations.png) |
+| Audit & governance explorer | [`docs/assets/04-audit-trail.png`](docs/assets/04-audit-trail.png) |
+| Responsive viewports (1280×720, 768×1024, 390×844) | [`docs/assets/08-laptop-command-center.png`](docs/assets/08-laptop-command-center.png) · [`docs/assets/06-tablet-command-center.png`](docs/assets/06-tablet-command-center.png) · [`docs/assets/05-mobile-command-center.png`](docs/assets/05-mobile-command-center.png) |
+
+*Full recording: [`docs/assets/e2e-demo.webm`](docs/assets/e2e-demo.webm).* Regenerate with `node scripts/capture-e2e-demo.mjs`. Demo walkthrough doc: [`docs/project-execution/supplier-disruption-mvp-demo.md`](docs/project-execution/supplier-disruption-mvp-demo.md).
+
+---
+
 ## What This Demonstrates
 
 This repository is not a chatbot wrapper. It is a reference architecture proving five production engineering disciplines working together:
@@ -215,6 +234,7 @@ openspec validate --strict --all
 - **[Commercial Engagement](docs/COMMERCIAL.md)** — custom AI systems engineering, pilot model & roadmap
 - **[v0.3 Release Qualification Report](docs/project-execution/v03-release-qualification-report.md)**
 - **[v0.3 Verification Report](docs/project-execution/v03-verification-report.md)**
+- **[Supplier Disruption MVP Demo](docs/project-execution/supplier-disruption-mvp-demo.md)** — reproducible synthetic demo walkthrough (screenshots + WebM under `docs/assets/`)
 - **[Architecture Decisions (ADRs)](docs/decisions/)** · **[Threat Model & Security](SECURITY.md)** · **[Operations Runbook](docs/operations/runbook.md)**
 
 ---
