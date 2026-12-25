@@ -81,15 +81,9 @@ def upgrade() -> None:
             nullable=False,
             server_default=sa.text("now()"),
         ),
-        sa.UniqueConstraint(
-            "purchase_order_id", "line_number", name="uq_po_lines_po_number"
-        ),
-        sa.CheckConstraint(
-            "quantity IS NULL OR quantity > 0", name="ck_po_lines_quantity"
-        ),
-        sa.CheckConstraint(
-            "unit_cost IS NULL OR unit_cost >= 0", name="ck_po_lines_unit_cost"
-        ),
+        sa.UniqueConstraint("purchase_order_id", "line_number", name="uq_po_lines_po_number"),
+        sa.CheckConstraint("quantity IS NULL OR quantity > 0", name="ck_po_lines_quantity"),
+        sa.CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="ck_po_lines_unit_cost"),
         schema="business",
     )
     op.create_index(
