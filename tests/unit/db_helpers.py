@@ -32,6 +32,7 @@ from tradeshock_database.supply_chain_models import (
     InventoryPositionModel,  # noqa: F401
     MaterialModel,  # noqa: F401
     ProductModel,  # noqa: F401
+    PurchaseOrderLineModel,  # noqa: F401
     PurchaseOrderModel,  # noqa: F401
     RecordVersionModel,  # noqa: F401
     ShipmentModel,  # noqa: F401

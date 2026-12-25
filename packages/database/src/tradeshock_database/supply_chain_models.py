@@ -262,12 +262,52 @@ class PurchaseOrderModel(Base):
     )
 
 
+class PurchaseOrderLineModel(Base):
+    """Canonical purchase-order line item (authoritative over legacy PO columns)."""
+
+    __tablename__ = "purchase_order_lines"
+    __table_args__ = (
+        UniqueConstraint("purchase_order_id", "line_number", name="uq_po_lines_po_number"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="ck_po_lines_quantity"),
+        CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="ck_po_lines_unit_cost"),
+        Index("ix_po_lines_tenant_po", "tenant_id", "purchase_order_id"),
+        Index("ix_po_lines_tenant_sku", "tenant_id", "sku_id"),
+        {"schema": "business"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity.tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    purchase_order_id: Mapped[UUID] = mapped_column(
+        ForeignKey("business.purchase_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    line_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    sku_id: Mapped[UUID] = mapped_column(
+        ForeignKey("business.skus.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 4), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    total_value: Mapped[Decimal | None] = mapped_column(Numeric(16, 4), nullable=True)
+    expected_delivery_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    missing_fields: Mapped[list[str]] = mapped_column(JsonPayload, nullable=False, default=list)
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class InventoryPositionModel(Base):
     """Inventory position per tenant/SKU/location with explicit demand & safety stock."""
 
     __tablename__ = "inventory_positions"
     __table_args__ = (
         UniqueConstraint("tenant_id", "sku_id", "location", name="uq_inv_tenant_sku_loc"),
+        CheckConstraint(
+            "reorder_point IS NULL OR reorder_point >= 0",
+            name="ck_inventory_positions_reorder_point",
+        ),
         {"schema": "business"},
     )
 
@@ -283,6 +323,7 @@ class InventoryPositionModel(Base):
     reserved_qty: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     avg_daily_demand: Mapped[Decimal | None] = mapped_column(Numeric(14, 4), nullable=True)
     safety_stock_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reorder_point: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     missing_fields: Mapped[list[str]] = mapped_column(JsonPayload, nullable=False, default=list)
     is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -315,6 +356,7 @@ class ShipmentModel(Base):
     origin_port: Mapped[str | None] = mapped_column(String(16), nullable=True)
     dest_port: Mapped[str | None] = mapped_column(String(16), nullable=True)
     eta_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    actual_delivery_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="in_transit")
     is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(

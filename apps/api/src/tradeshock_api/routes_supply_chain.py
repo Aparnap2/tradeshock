@@ -16,6 +16,7 @@ from tradeshock_contracts.supply_chain import (
     InventoryUpsertRequest,
     ProductCreateRequest,
     PurchaseOrderCreateRequest,
+    PurchaseOrderLineResponse,
     PurchaseOrderResponse,
     SeedDemoResponse,
     ShipmentCreateRequest,
@@ -29,6 +30,7 @@ from tradeshock_contracts.supply_chain import (
 from tradeshock_database.repositories import AuditRepository
 from tradeshock_database.supply_chain_models import (
     InventoryPositionModel,
+    PurchaseOrderLineModel,
     PurchaseOrderModel,
     ShipmentModel,
     SupplierModel,
@@ -62,7 +64,26 @@ def _to_supplier(m: SupplierModel) -> SupplierResponse:
     )
 
 
-def _to_po(m: PurchaseOrderModel) -> PurchaseOrderResponse:
+def _to_po_line(line: PurchaseOrderLineModel) -> PurchaseOrderLineResponse:
+    return PurchaseOrderLineResponse(
+        id=line.id,
+        tenant_id=line.tenant_id,
+        purchase_order_id=line.purchase_order_id,
+        line_number=line.line_number,
+        sku_id=line.sku_id,
+        quantity=line.quantity,
+        unit_cost=line.unit_cost,
+        currency=line.currency,
+        total_value=line.total_value,
+        expected_delivery_date=line.expected_delivery_date,
+        missing_fields=list(line.missing_fields),
+        is_synthetic=line.is_synthetic,
+    )
+
+
+def _to_po(
+    m: PurchaseOrderModel, lines: list[PurchaseOrderLineModel] | None = None
+) -> PurchaseOrderResponse:
     return PurchaseOrderResponse(
         id=m.id,
         tenant_id=m.tenant_id,
@@ -77,6 +98,7 @@ def _to_po(m: PurchaseOrderModel) -> PurchaseOrderResponse:
         status=m.status,
         missing_fields=list(m.missing_fields),
         is_synthetic=m.is_synthetic,
+        lines=[_to_po_line(ln) for ln in (lines or [])],
     )
 
 
@@ -92,6 +114,7 @@ def _to_inv(m: InventoryPositionModel) -> InventoryResponse:
         available_qty=available,
         avg_daily_demand=m.avg_daily_demand,
         safety_stock_days=m.safety_stock_days,
+        reorder_point=m.reorder_point,
         missing_fields=list(m.missing_fields),
         is_synthetic=m.is_synthetic,
     )
@@ -107,6 +130,7 @@ def _to_shipment(m: ShipmentModel) -> ShipmentResponse:
         origin_port=m.origin_port,
         dest_port=m.dest_port,
         eta_date=m.eta_date,
+        actual_delivery_date=m.actual_delivery_date,
         status=m.status,
         is_synthetic=m.is_synthetic,
     )
@@ -265,9 +289,9 @@ async def create_purchase_order(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> PurchaseOrderResponse:
     repo = SupplyChainRepository(session, ctx.tenant_id)
-    po = await repo.create_purchase_order(body)
+    po, lines = await repo.create_purchase_order(body)
     await session.commit()
-    return _to_po(po)
+    return _to_po(po, lines)
 
 
 @router.get("/purchase-orders", response_model=list[PurchaseOrderResponse])
@@ -276,7 +300,7 @@ async def list_purchase_orders(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> list[PurchaseOrderResponse]:
     repo = SupplyChainRepository(session, ctx.tenant_id)
-    return [_to_po(m) for m in await repo.list_purchase_orders()]
+    return [_to_po(m, lines) for m, lines in await repo.list_purchase_orders_with_lines()]
 
 
 @router.post("/inventory", response_model=InventoryResponse, status_code=status.HTTP_200_OK)

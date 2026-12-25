@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from tradeshock_contracts.api import StrictModel
 
@@ -92,16 +92,63 @@ class SkuResponse(StrictModel):
     is_synthetic: bool
 
 
-class PurchaseOrderCreateRequest(StrictModel):
-    po_number: str = Field(min_length=1, max_length=64)
-    supplier_id: UUID
+class PurchaseOrderLineInput(StrictModel):
+    line_number: int | None = Field(default=None, ge=1)
     sku_id: UUID
     quantity: Decimal | None = Field(default=None, gt=Decimal("0"))
     unit_cost: Decimal | None = Field(default=None, ge=Decimal("0"))
     currency: str | None = Field(default=None, max_length=8)
     expected_delivery_date: date | None = None
+
+
+class PurchaseOrderCreateRequest(StrictModel):
+    po_number: str = Field(min_length=1, max_length=64)
+    supplier_id: UUID
+    sku_id: UUID | None = None
+    quantity: Decimal | None = Field(default=None, gt=Decimal("0"))
+    unit_cost: Decimal | None = Field(default=None, ge=Decimal("0"))
+    currency: str | None = Field(default=None, max_length=8)
+    expected_delivery_date: date | None = None
+    lines: list[PurchaseOrderLineInput] | None = Field(default=None, min_length=1, max_length=200)
     status: Literal["open", "in_transit", "delayed", "received", "cancelled"] = "open"
     is_synthetic: bool = False
+
+    @model_validator(mode="after")
+    def validate_lines_or_legacy(self) -> PurchaseOrderCreateRequest:
+        if self.lines is not None:
+            if self.sku_id is not None or self.quantity is not None or self.unit_cost is not None:
+                raise ValueError(
+                    "Provide either legacy single-line fields (sku_id/quantity/unit_cost) "
+                    "or lines, not both."
+                )
+            if self.currency is not None or self.expected_delivery_date is not None:
+                raise ValueError(
+                    "Provide currency/expected_delivery_date per line when using lines."
+                )
+            line_numbers = [ln.line_number for ln in self.lines if ln.line_number is not None]
+            if line_numbers:
+                if len(line_numbers) != len(self.lines):
+                    raise ValueError("If any line_number is provided, all lines need one.")
+                if len(set(line_numbers)) != len(line_numbers):
+                    raise ValueError("Line numbers must be unique within a purchase order.")
+        elif self.sku_id is None:
+            raise ValueError("Either sku_id or lines must be provided.")
+        return self
+
+
+class PurchaseOrderLineResponse(StrictModel):
+    id: UUID
+    tenant_id: UUID
+    purchase_order_id: UUID
+    line_number: int
+    sku_id: UUID
+    quantity: Decimal | None
+    unit_cost: Decimal | None
+    currency: str | None
+    total_value: Decimal | None
+    expected_delivery_date: date | None
+    missing_fields: list[str]
+    is_synthetic: bool
 
 
 class PurchaseOrderResponse(StrictModel):
@@ -118,6 +165,7 @@ class PurchaseOrderResponse(StrictModel):
     status: str
     missing_fields: list[str]
     is_synthetic: bool
+    lines: list[PurchaseOrderLineResponse] = Field(default_factory=list)
 
 
 class InventoryUpsertRequest(StrictModel):
@@ -127,6 +175,7 @@ class InventoryUpsertRequest(StrictModel):
     reserved_qty: Decimal | None = Field(default=None, ge=Decimal("0"))
     avg_daily_demand: Decimal | None = Field(default=None, ge=Decimal("0"))
     safety_stock_days: int | None = Field(default=None, ge=0, le=365)
+    reorder_point: Decimal | None = Field(default=None, ge=Decimal("0"))
     is_synthetic: bool = False
 
 
@@ -140,6 +189,7 @@ class InventoryResponse(StrictModel):
     available_qty: Decimal | None
     avg_daily_demand: Decimal | None
     safety_stock_days: int | None
+    reorder_point: Decimal | None
     missing_fields: list[str]
     is_synthetic: bool
 
@@ -151,6 +201,7 @@ class ShipmentCreateRequest(StrictModel):
     origin_port: str | None = Field(default=None, max_length=16)
     dest_port: str | None = Field(default=None, max_length=16)
     eta_date: date | None = None
+    actual_delivery_date: date | None = None
     status: Literal["planned", "in_transit", "delayed", "customs_hold", "delivered"] = "in_transit"
     is_synthetic: bool = False
 
@@ -164,6 +215,7 @@ class ShipmentResponse(StrictModel):
     origin_port: str | None
     dest_port: str | None
     eta_date: date | None
+    actual_delivery_date: date | None
     status: str
     is_synthetic: bool
 

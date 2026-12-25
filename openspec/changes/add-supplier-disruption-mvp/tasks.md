@@ -7,7 +7,7 @@
 ## 1. Canonical schema & audit
 - [x] 1.1 Write canonical business schema freeze and audit existing tables vs workflow
 - [x] 1.2 Add reversible migration 0008 for PO lines, reorder threshold, shipment actual delivery date, and RLS
-- [ ] 1.3 Update ORM/contracts/repository/API for canonical fields with tests
+- [x] 1.3 Update ORM/contracts/repository/API for canonical fields with tests
 
 ## 2. Canonical lifecycle
 - [ ] 2.1 Define lifecycle phase transitions in a pure domain module with tests

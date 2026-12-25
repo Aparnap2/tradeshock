@@ -96,6 +96,23 @@ export const purchaseOrderSchema = z.object({
   status: z.string(),
   missing_fields: z.array(z.string()),
   is_synthetic: z.boolean(),
+  lines: z
+    .array(
+      z.object({
+        id: z.string(),
+        line_number: z.number(),
+        sku_id: z.string(),
+        quantity: z.union([z.string(), z.number()]).nullable(),
+        unit_cost: z.union([z.string(), z.number()]).nullable(),
+        currency: z.string().nullable(),
+        total_value: z.union([z.string(), z.number()]).nullable(),
+        expected_delivery_date: z.string().nullable(),
+        missing_fields: z.array(z.string()),
+        is_synthetic: z.boolean(),
+      }),
+    )
+    .optional()
+    .default([]),
 });
 
 export const inventorySchema = z.object({
@@ -107,6 +124,7 @@ export const inventorySchema = z.object({
   available_qty: z.union([z.string(), z.number()]).nullable(),
   avg_daily_demand: z.union([z.string(), z.number()]).nullable(),
   safety_stock_days: z.number().nullable(),
+  reorder_point: z.union([z.string(), z.number()]).nullable().optional(),
   missing_fields: z.array(z.string()),
   is_synthetic: z.boolean(),
 });
@@ -119,6 +137,7 @@ export const shipmentSchema = z.object({
   origin_port: z.string().nullable(),
   dest_port: z.string().nullable(),
   eta_date: z.string().nullable(),
+  actual_delivery_date: z.string().nullable().optional(),
   status: z.string(),
   is_synthetic: z.boolean(),
 });

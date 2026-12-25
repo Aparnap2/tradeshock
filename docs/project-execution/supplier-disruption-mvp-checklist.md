@@ -32,7 +32,7 @@ platform.
   existing tables against the workflow
 - [x] 1.2 Reversible migration `0008_supplier_disruption_mvp` for PO lines,
   inventory reorder point, shipment actual delivery date, and RLS
-- [ ] 1.3 ORM, contracts, repository, and API support canonical fields with
+- [x] 1.3 ORM, contracts, repository, and API support canonical fields with
   tests
 
 ### 2. Canonical lifecycle

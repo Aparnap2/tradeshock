@@ -32,6 +32,7 @@ from tradeshock_database.supply_chain_models import (
     SupplierModel,
     SupplierSiteModel,
 )
+from tradeshock_database.supply_chain_read import load_effective_po_lines
 from tradeshock_domain.exposure import EventSnapshot, SupplierSnapshot, map_event_exposure
 from tradeshock_domain.impact import SkuExposureInput
 
@@ -104,9 +105,11 @@ async def compute_exposure(
             .all()
         )
         po_count = len(pos)
-        vals = [p.total_value for p in pos if p.total_value is not None]
+        line_map = await load_effective_po_lines(session, tenant_id, pos)
+        all_lines = [ln for lines in line_map.values() for ln in lines]
+        vals = [ln.total_value for ln in all_lines if ln.total_value is not None]
         po_value = sum(vals, Decimal("0.00")) if vals else None
-        sku_ids = list({p.sku_id for p in pos})
+        sku_ids = list({ln.sku_id for ln in all_lines})
         if sku_ids:
             skus = (
                 (
@@ -172,7 +175,9 @@ async def collect_sku_inputs(
     )
     if not pos:
         return []
-    sku_ids = list({p.sku_id for p in pos})
+    line_map = await load_effective_po_lines(session, tenant_id, pos)
+    all_lines = [ln for lines in line_map.values() for ln in lines]
+    sku_ids = list({ln.sku_id for ln in all_lines})
     skus = {
         k.id: k
         for k in (
@@ -198,11 +203,11 @@ async def collect_sku_inputs(
     }
     grouped_qty: dict[UUID, Decimal] = {}
     grouped_val: dict[UUID, Decimal] = {}
-    for po in pos:
-        if po.quantity is not None:
-            grouped_qty[po.sku_id] = grouped_qty.get(po.sku_id, Decimal("0")) + po.quantity
-        if po.total_value is not None:
-            grouped_val[po.sku_id] = grouped_val.get(po.sku_id, Decimal("0")) + po.total_value
+    for line in all_lines:
+        if line.quantity is not None:
+            grouped_qty[line.sku_id] = grouped_qty.get(line.sku_id, Decimal("0")) + line.quantity
+        if line.total_value is not None:
+            grouped_val[line.sku_id] = grouped_val.get(line.sku_id, Decimal("0")) + line.total_value
 
     items: list[SkuExposureInput] = []
     for sku_id in sku_ids:
@@ -266,6 +271,7 @@ async def explain_event_exposure(
     pos_by_supplier: dict[UUID, list[PurchaseOrderModel]] = {}
     for po in pos:
         pos_by_supplier.setdefault(po.supplier_id, []).append(po)
+    line_map = await load_effective_po_lines(session, tenant_id, pos)
 
     contracts = (
         (
@@ -315,9 +321,10 @@ async def explain_event_exposure(
         sup = suppliers.get(sup_uuid)
         supplier_pos = pos_by_supplier.get(sup_uuid, [])
         po_count = len(supplier_pos)
-        po_vals = [p.total_value for p in supplier_pos if p.total_value is not None]
+        supplier_lines = [ln for po in supplier_pos for ln in line_map.get(po.id, [])]
+        po_vals = [ln.total_value for ln in supplier_lines if ln.total_value is not None]
         po_value = sum(po_vals, Decimal("0.00")) if po_vals else None
-        sku_ids = {p.sku_id for p in supplier_pos}
+        sku_ids = {ln.sku_id for ln in supplier_lines}
         sku_codes = sorted({skus[sid].sku_code for sid in sku_ids if sid in skus})
         sup_commitments = [c for c in commitments if c.sku_id in sku_ids and c.quantity is not None]
         commitment_qty = sum(
@@ -406,6 +413,7 @@ async def exposure_overview(session: AsyncSession, tenant_id: UUID) -> ExposureO
     pos_by_supplier: dict[UUID, list[PurchaseOrderModel]] = {}
     for po in pos:
         pos_by_supplier.setdefault(po.supplier_id, []).append(po)
+    line_map = await load_effective_po_lines(session, tenant_id, pos)
 
     active_ship: dict[UUID, list[ShipmentModel]] = {}
     for sh in shipments:
@@ -417,13 +425,14 @@ async def exposure_overview(session: AsyncSession, tenant_id: UUID) -> ExposureO
     summaries: list[SupplierExposureSummary] = []
     for sup in suppliers:
         supplier_pos = pos_by_supplier.get(sup.id, [])
-        vals = [p.total_value for p in supplier_pos if p.total_value is not None]
+        supplier_lines = [ln for po in supplier_pos for ln in line_map.get(po.id, [])]
+        vals = [ln.total_value for ln in supplier_lines if ln.total_value is not None]
         total_value = sum(vals, Decimal("0.00")) if vals else None
         supplier_shipments = active_ship.get(sup.id, [])
         delayed = sum(1 for s in supplier_shipments if s.status in {"delayed", "customs_hold"})
         coverage_values: list[Decimal] = []
-        for po in supplier_pos:
-            position = inv_by_sku.get(po.sku_id)
+        for sku_id in {ln.sku_id for ln in supplier_lines}:
+            position = inv_by_sku.get(sku_id)
             if position is None or position.on_hand_qty is None or not position.avg_daily_demand:
                 continue
             available = position.on_hand_qty - (position.reserved_qty or Decimal("0"))
@@ -463,7 +472,9 @@ async def exposure_overview(session: AsyncSession, tenant_id: UUID) -> ExposureO
             s.supplier_name,
         )
     )
-    all_vals = [p.total_value for p in pos if p.total_value is not None]
+    all_vals = [
+        ln.total_value for lines in line_map.values() for ln in lines if ln.total_value is not None
+    ]
     return ExposureOverviewResponse(
         total_suppliers=len(suppliers),
         total_open_po_count=len(pos),

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -24,6 +24,7 @@ from tradeshock_database.supply_chain_models import (
     SkuModel,
     SupplierModel,
 )
+from tradeshock_database.supply_chain_read import load_effective_po_lines
 from tradeshock_domain.errors import NotFoundError
 from tradeshock_domain.reports import (
     get_report_definition,
@@ -103,31 +104,55 @@ async def _report_suppliers(session: AsyncSession, tenant_id: UUID) -> list[dict
 
 async def _report_exposure(session: AsyncSession, tenant_id: UUID) -> list[dict[str, Any]]:
     result = await session.execute(
-        select(PurchaseOrderModel, SupplierModel.name, SkuModel.sku_code)
+        select(PurchaseOrderModel, SupplierModel.name)
         .join(SupplierModel, SupplierModel.id == PurchaseOrderModel.supplier_id)
-        .join(SkuModel, SkuModel.id == PurchaseOrderModel.sku_id)
         .where(
             PurchaseOrderModel.tenant_id == tenant_id,
             SupplierModel.tenant_id == tenant_id,
-            SkuModel.tenant_id == tenant_id,
             PurchaseOrderModel.status.in_(["open", "in_transit", "delayed"]),
         )
-        .order_by(PurchaseOrderModel.expected_delivery_date.asc())
-        .limit(5000)
     )
-    return [
-        {
-            "po_number": po.po_number,
-            "supplier_name": supplier_name,
-            "sku_code": sku_code,
-            "quantity": po.quantity,
-            "total_value": po.total_value,
-            "currency": po.currency,
-            "expected_delivery_date": po.expected_delivery_date,
-            "status": po.status,
-        }
-        for po, supplier_name, sku_code in result.all()
-    ]
+    po_rows = result.all()
+    pos = [row[0] for row in po_rows]
+    line_map = await load_effective_po_lines(session, tenant_id, pos)
+    sku_ids = {ln.sku_id for lines in line_map.values() for ln in lines}
+    sku_codes: dict[UUID, str] = {}
+    if sku_ids:
+        sku_rows = (
+            (
+                await session.execute(
+                    select(SkuModel).where(
+                        SkuModel.tenant_id == tenant_id, SkuModel.id.in_(list(sku_ids))
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        sku_codes = {sku.id: sku.sku_code for sku in sku_rows}
+    rows: list[dict[str, Any]] = []
+    for po, supplier_name in po_rows:
+        for line in line_map.get(po.id, []):
+            rows.append(
+                {
+                    "po_number": po.po_number,
+                    "supplier_name": supplier_name,
+                    "sku_code": sku_codes.get(line.sku_id, str(line.sku_id)),
+                    "quantity": line.quantity,
+                    "total_value": line.total_value,
+                    "currency": line.currency,
+                    "expected_delivery_date": line.expected_delivery_date,
+                    "status": po.status,
+                }
+            )
+    rows.sort(
+        key=lambda r: (
+            r["expected_delivery_date"] is None,
+            r["expected_delivery_date"] or date.max,
+            r["po_number"],
+        )
+    )
+    return rows[:5000]
 
 
 async def _report_investigations(session: AsyncSession, tenant_id: UUID) -> list[dict[str, Any]]:
