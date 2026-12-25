@@ -51,7 +51,7 @@ platform.
 - [x] 3.5 Update model UI/API client
 
 ### 4. Procurement scenario sandbox
-- [ ] 4.1 Deterministic sandbox engine (delay days, demand multiplier,
+- [x] 4.1 Deterministic sandbox engine (delay days, demand multiplier,
   alternative supplier lead time, emergency cost, partial fulfilment)
 - [ ] 4.2 Persist/API sandbox runs with missing-input reporting and
   non-mutation test
