@@ -16,7 +16,7 @@
 
 ## 3. Stockout risk prediction
 - [x] 3.1 Write stockout prediction contract and evaluation protocol docs
-- [ ] 3.2 Implement deterministic stockout feature/prediction engine for 7/14/30 days with rule fallback
+- [x] 3.2 Implement deterministic stockout feature/prediction engine for 7/14/30 days with rule fallback
 - [ ] 3.3 Implement chronological evaluation, baselines, calibration, and promotion gate
 - [ ] 3.4 Persist/register stockout model candidate; add prediction API with explanations and tests
 - [ ] 3.5 Update model surfaces and API client for stockout prediction
