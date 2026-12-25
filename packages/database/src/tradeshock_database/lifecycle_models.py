@@ -223,6 +223,10 @@ class InvestigationModel(Base):
         JsonPayload, nullable=False, default=list
     )
     stage: Mapped[str] = mapped_column(String(40), nullable=False, default="received")
+    lifecycle_phase: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="detected", server_default="detected"
+    )
+    lifecycle_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     engine_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="MOCK_LLM")
     failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

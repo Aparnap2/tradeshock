@@ -11,7 +11,7 @@
 
 ## 2. Canonical lifecycle
 - [x] 2.1 Define lifecycle phase transitions in a pure domain module with tests
-- [ ] 2.2 Persist canonical phase on investigations and advance it through ingest, investigation, approval, dispatch, and verification
+- [x] 2.2 Persist canonical phase on investigations and advance it through ingest, investigation, approval, dispatch, and verification
 - [ ] 2.3 Enforce reassessment/no-duplicate behavior and expose lifecycle in API contracts/UI
 
 ## 3. Stockout risk prediction

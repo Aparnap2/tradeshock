@@ -36,6 +36,11 @@ from tradeshock_api.serializers import event_to_response, source_to_response
 from tradeshock_api.services_dispatch import dispatch_approved_action
 from tradeshock_api.services_events import store_event_observation
 from tradeshock_api.services_exposure import collect_sku_inputs, compute_exposure
+from tradeshock_api.services_lifecycle import (
+    advance_investigation_for_approval,
+    advance_investigation_for_verification,
+    apply_phase,
+)
 from tradeshock_api.services_monitoring import evaluate_monitoring
 from tradeshock_api.services_rag import ingest_document, retrieve_all_ranked
 from tradeshock_contracts.api import UsageRecordInput
@@ -94,6 +99,7 @@ from tradeshock_domain.impact import (
     calculate_sku_impact,
     compare_scenarios,
 )
+from tradeshock_domain.lifecycle import LifecyclePhase, can_transition, is_terminal
 from tradeshock_domain.normalization import (
     build_extraction_metadata,
     detect_language,
@@ -661,7 +667,13 @@ def _apply_graph_result(
     inv.tokens_used = int(result["tokens_used"]) + max(0, extra_tokens)
     inv.steps_executed = int(result["steps_executed"])
     inv.summary = summary
-    inv.trace_log = [{"step": step, "rejected_claims": rejected} for step in result["trace"]]
+    lifecycle_trace = [
+        entry for entry in inv.trace_log if str(entry.get("step", "")).startswith("lifecycle:")
+    ]
+    inv.trace_log = [
+        *lifecycle_trace,
+        *[{"step": step, "rejected_claims": rejected} for step in result["trace"]],
+    ]
     inv.stage = str(result.get("stage", result["status"]))
     inv.engine_mode = engine_mode
     inv.heartbeat_at = datetime.now(UTC)
@@ -764,6 +776,51 @@ async def _persist_impact_artifacts(
             )
 
 
+def _mark_investigation_failed(inv: InvestigationModel) -> None:
+    current = LifecyclePhase(inv.lifecycle_phase)
+    if is_terminal(current):
+        return
+    apply_phase(
+        inv,
+        LifecyclePhase.FAILED,
+        reason=inv.failure_reason or "investigation_execution_failed",
+    )
+
+
+def _advance_post_investigation_phase(inv: InvestigationModel) -> None:
+    """Walk the canonical lifecycle to the graph outcome using persisted states."""
+    current = LifecyclePhase(inv.lifecycle_phase)
+    if is_terminal(current):
+        return
+    if inv.status == "closed_no_exposure":
+        if can_transition(current, LifecyclePhase.CLOSED_NO_EXPOSURE):
+            apply_phase(
+                inv,
+                LifecyclePhase.CLOSED_NO_EXPOSURE,
+                reason=inv.failure_reason or "no_matching_suppliers",
+            )
+        return
+    if current in {LifecyclePhase.CORROBORATED, LifecyclePhase.NEEDS_MORE_EVIDENCE}:
+        apply_phase(inv, LifecyclePhase.EXPOSURE_SCOPED, reason="exposure_snapshot_refreshed")
+        current = LifecyclePhase.EXPOSURE_SCOPED
+    if current is LifecyclePhase.EXPOSURE_SCOPED:
+        apply_phase(inv, LifecyclePhase.STOCKOUT_SCORED, reason="deterministic_coverage_impact")
+        current = LifecyclePhase.STOCKOUT_SCORED
+    if current is LifecyclePhase.STOCKOUT_SCORED:
+        apply_phase(inv, LifecyclePhase.INVESTIGATED, reason=f"graph_status={inv.status}")
+        current = LifecyclePhase.INVESTIGATED
+    outcome_reason = (inv.failure_reason or inv.summary or f"graph_status={inv.status}")[:500]
+    if inv.status == "decision_ready":
+        apply_phase(inv, LifecyclePhase.DECISION_READY, reason=outcome_reason)
+    elif inv.status == "needs_more_evidence":
+        apply_phase(inv, LifecyclePhase.NEEDS_MORE_EVIDENCE, reason=outcome_reason)
+    elif inv.status == "closed_no_exposure":
+        if can_transition(current, LifecyclePhase.CLOSED_NO_EXPOSURE):
+            apply_phase(inv, LifecyclePhase.CLOSED_NO_EXPOSURE, reason=outcome_reason)
+    elif inv.status == "failed":
+        apply_phase(inv, LifecyclePhase.FAILED, reason=outcome_reason)
+
+
 @router.post(
     "/investigations", response_model=InvestigationResponse, status_code=status.HTTP_201_CREATED
 )
@@ -795,6 +852,8 @@ async def create_investigation(
         exposure_snapshot=exposure.model_dump(mode="json"),
         has_conflicts=body.include_conflict_demo,
         stage="queued",
+        lifecycle_phase=LifecyclePhase.DETECTED.value,
+        trace_log=[{"step": "lifecycle:detected", "reason": "investigation_created_from_event"}],
         engine_mode="MOCK_LLM",
     )
     session.add(inv)
@@ -834,6 +893,20 @@ async def create_investigation(
         session, ctx.tenant_id, inv, ev, evidence_items, embedding_backend
     )
 
+    if sup_ids:
+        apply_phase(inv, LifecyclePhase.CORROBORATED, reason="event_evidence_linked")
+        apply_phase(
+            inv,
+            LifecyclePhase.EXPOSURE_SCOPED,
+            reason=(f"suppliers={len(sup_ids)};affected_po_count={exposure.affected_po_count}"),
+        )
+    else:
+        apply_phase(
+            inv,
+            LifecyclePhase.CLOSED_NO_EXPOSURE,
+            reason="no_matching_suppliers",
+        )
+
     # Persist the investigation in a durable "running" stage before graph execution.
     inv.stage = "running"
     inv.heartbeat_at = datetime.now(UTC)
@@ -863,6 +936,7 @@ async def create_investigation(
         inv.stage = "failed"
         inv.failure_reason = f"{type(exc).__name__}:{str(exc)[:300]}"
         inv.heartbeat_at = datetime.now(UTC)
+        _mark_investigation_failed(inv)
         await AuditRepository(session).record(
             event_type="investigation.failed",
             outcome="failure",
@@ -886,6 +960,7 @@ async def create_investigation(
     inv.has_conflicts = body.include_conflict_demo
 
     await _persist_impact_artifacts(session, ctx.tenant_id, inv, sup_ids, body.disruption_days)
+    _advance_post_investigation_phase(inv)
     await AuditRepository(session).record(
         event_type="investigation.completed",
         outcome="success",
@@ -940,6 +1015,15 @@ async def reassess_investigation(
     reason = body.reason if body is not None else "manual_reassessment"
     exposure, sup_ids = await compute_exposure(session, ctx.tenant_id, ev)
     inv.exposure_snapshot = exposure.model_dump(mode="json")
+    current_phase = LifecyclePhase(inv.lifecycle_phase)
+    if can_transition(current_phase, LifecyclePhase.NEEDS_MORE_EVIDENCE):
+        apply_phase(
+            inv,
+            LifecyclePhase.NEEDS_MORE_EVIDENCE,
+            reason=f"reassessment:{reason}"[:500],
+        )
+    elif current_phase is LifecyclePhase.NEEDS_MORE_EVIDENCE:
+        inv.lifecycle_reason = f"reassessment:{reason}"[:500]
     inv.stage = "reassessing"
     inv.heartbeat_at = datetime.now(UTC)
     await session.commit()
@@ -1002,6 +1086,7 @@ async def reassess_investigation(
         inv.stage = "failed"
         inv.failure_reason = f"{type(exc).__name__}:{str(exc)[:300]}"
         inv.heartbeat_at = datetime.now(UTC)
+        _mark_investigation_failed(inv)
         await AuditRepository(session).record(
             event_type="investigation.reassess_failed",
             outcome="failure",
@@ -1052,6 +1137,7 @@ async def reassess_investigation(
         disruption_days = body.disruption_days if body and body.disruption_days else 30
         await _persist_impact_artifacts(session, ctx.tenant_id, inv, sup_ids, disruption_days)
 
+    _advance_post_investigation_phase(inv)
     await evaluate_monitoring(
         session,
         ctx.tenant_id,
@@ -1399,6 +1485,8 @@ async def create_action(
         if raced.payload_hash != policy.payload_hash:
             raise ConflictError("Idempotency key reused with a different action payload.") from None
         return _to_action_resp(raced)
+    if action.approval_status == "approved":
+        await advance_investigation_for_approval(session, action)
     await AuditRepository(session).record(
         event_type="action.requested",
         outcome="success",
@@ -1476,6 +1564,8 @@ async def approve_action(
         if body.decision == "approved"
         else None
     )
+    if body.decision == "approved":
+        await advance_investigation_for_approval(session, action)
     await AuditRepository(session).record(
         event_type=f"action.{body.decision}",
         outcome="success",
@@ -1557,6 +1647,10 @@ async def execute_action(
         "hash_match": verified,
         "external_side_effect": False,
     }
+    if verified:
+        await advance_investigation_for_verification(
+            session, action, reason=f"dry_run_sandbox_verified:{action.id}"
+        )
     await AuditRepository(session).record(
         event_type="action.executed_and_verified",
         outcome="success" if verified else "failure",

@@ -13,6 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tradeshock_api.services_lifecycle import advance_investigation_for_verification
 from tradeshock_contracts.config import AppSettings
 from tradeshock_database.lifecycle_models import ActionDispatchModel, ActionRequestModel
 from tradeshock_database.repositories import AuditRepository
@@ -259,6 +260,9 @@ async def dispatch_approved_action(
             "hash_match": True,
             "external_side_effect": True,
         }
+        await advance_investigation_for_verification(
+            session, action, reason=f"receiver_read_back_verified:{receipt_id}"
+        )
         await AuditRepository(session).record(
             event_type="action.executed_and_verified",
             outcome="success",

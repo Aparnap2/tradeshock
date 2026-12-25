@@ -71,6 +71,35 @@ async def test_pg_canonical_schema_columns_policies_and_rls() -> None:
             ).all()
             assert len(columns) == 5
 
+            lifecycle_columns = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT column_name FROM information_schema.columns "
+                            "WHERE table_schema = 'investigations' "
+                            "AND table_name = 'investigations' "
+                            "AND column_name IN ('lifecycle_phase', 'lifecycle_reason')"
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert sorted(lifecycle_columns) == ["lifecycle_phase", "lifecycle_reason"]
+            lifecycle_constraint = (
+                await session.execute(
+                    text(
+                        "SELECT 1 FROM pg_constraint c "
+                        "JOIN pg_class t ON t.oid = c.conrelid "
+                        "JOIN pg_namespace n ON n.oid = t.relnamespace "
+                        "WHERE n.nspname = 'investigations' "
+                        "AND t.relname = 'investigations' "
+                        "AND c.conname = 'ck_investigations_lifecycle_phase'"
+                    )
+                )
+            ).scalar_one_or_none()
+            assert lifecycle_constraint == 1
+
             # Every canonical business table has RLS enabled with a tenant policy.
             rows = (
                 await session.execute(
