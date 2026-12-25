@@ -24,7 +24,7 @@ platform.
 ### 0. Scope & plan
 - [x] 0.1 OpenSpec change `add-supplier-disruption-mvp`, design, spec delta,
   and this checklist
-- [ ] 0.2 Update README/product positioning and decision log for focused ICP
+- [x] 0.2 Update README/product positioning and decision log for focused ICP
 
 ### 1. Canonical schema & audit
 - [ ] 1.1 Freeze canonical supplier/site/product/SKU/PO+line/shipment/

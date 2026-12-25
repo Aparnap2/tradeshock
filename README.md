@@ -2,9 +2,11 @@
 
 # TradeShock
 
-**Open-source product direction — Supply Chain Disruption Intelligence & Response**
+**Open-source product direction — Supplier Disruption Response System**
 
-An event-driven, context-aware intelligence system that monitors external disruptions, connects them to internal business data, calculates operational and financial exposure deterministically, investigates evidence, recommends mitigations, enforces human approval, and verifies executed actions.
+A focused system for small and midsize US importers and distributors that monitors supplier disruptions, connects them to internal business context, calculates operational and financial exposure deterministically, prepares evidence-backed mitigation decisions, enforces human approval, and verifies executed actions.
+
+> **MVP outcome:** Identify a supplier disruption, calculate its operational consequences, and prepare a verified mitigation decision before it becomes a stockout.
 
 [![Release Candidate](https://img.shields.io/badge/version-v0.3--rc-0f4c81?style=flat-square)](docs/project-execution/v03-release-qualification-report.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0f6838?style=flat-square)](LICENSE)
@@ -23,7 +25,9 @@ An event-driven, context-aware intelligence system that monitors external disrup
 
 ## Product Definition
 
-TradeShock is a practical supply-chain disruption intelligence and response product, not a generic supply-chain dashboard, an autonomous agent framework, or an enterprise architecture experiment. Core promise: *Know what changed, what it affects, what it might cost, and what to do next.*
+TradeShock is a focused **Supplier Disruption Response System** for US small and midsize importers and distributors — not a generic supply-chain dashboard, an autonomous agent framework, or an enterprise architecture experiment. Core promise: *Know what changed, what it affects, what it might cost, and what to do next.*
+
+MVP scope is frozen in [`docs/project-execution/supplier-disruption-mvp-checklist.md`](docs/project-execution/supplier-disruption-mvp-checklist.md). Explicit non-goals include general-purpose business assistants, generic CRM integrations, autonomous purchasing/payments, full ERP, general geopolitical dashboards, multi-agent swarms, Kubernetes/microservices, a generic workflow builder, and a full digital-twin platform.
 
 Six capabilities:
 

@@ -2,7 +2,7 @@
 
 ## 0. Scope & plan
 - [x] 0.1 Create OpenSpec change, design, spec delta, and MVP checklist
-- [ ] 0.2 Update product positioning/README and decision log for focused ICP
+- [x] 0.2 Update product positioning/README and decision log for focused ICP
 
 ## 1. Canonical schema & audit
 - [ ] 1.1 Write canonical business schema freeze and audit existing tables vs workflow
