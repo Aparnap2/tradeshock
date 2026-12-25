@@ -48,7 +48,7 @@ platform.
 - [x] 3.3 Synthetic evaluation with temporal split, baselines, metrics, and
   promotion gate
 - [x] 3.4 Persist/register candidate; prediction API with explanations and tests
-- [ ] 3.5 Update model UI/API client
+- [x] 3.5 Update model UI/API client
 
 ### 4. Procurement scenario sandbox
 - [ ] 4.1 Deterministic sandbox engine (delay days, demand multiplier,

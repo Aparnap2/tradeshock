@@ -926,6 +926,56 @@ export const predictionSchema = z.object({
 });
 export type PredictionRow = z.infer<typeof predictionSchema>;
 
+export const stockoutFeatureContributionSchema = z.object({
+  feature: z.string(),
+  contribution: z.number(),
+  value: z.number().nullable(),
+});
+export type StockoutFeatureContributionRow = z.infer<typeof stockoutFeatureContributionSchema>;
+
+export const stockoutPredictionSchema = z.object({
+  id: z.string(),
+  model_version_id: z.string().nullable(),
+  sku_id: z.string().nullable(),
+  horizon_7d_probability: z.number(),
+  horizon_14d_probability: z.number(),
+  horizon_30d_probability: z.number(),
+  horizon_7d_risk: z.string(),
+  horizon_14d_risk: z.string(),
+  horizon_30d_risk: z.string(),
+  feature_contributions: z.record(z.string(), z.array(stockoutFeatureContributionSchema)),
+  model_name: z.string(),
+  model_version: z.string(),
+  prediction_mode: z.string(),
+  validation_scope: z.string(),
+  predicted_at: z.string(),
+  missing_inputs: z.array(z.string()),
+  data_quality_score: z.number(),
+  confidence: z.string(),
+  limitations: z.array(z.string()),
+});
+export type StockoutPredictionRow = z.infer<typeof stockoutPredictionSchema>;
+
+export interface StockoutPredictionInput {
+  model_id?: string | null;
+  sku_id?: string | null;
+  available_qty?: number | null;
+  avg_daily_demand?: number | null;
+  open_po_qty?: number | null;
+  next_po_expected_date?: string | null;
+  safety_stock_days?: number | null;
+  reorder_point?: number | null;
+  supplier_lead_time_days?: number | null;
+  supplier_on_time_rate?: number | null;
+  supplier_delay_count?: number | null;
+  supplier_shipment_count?: number | null;
+  supplier_concentration?: number | null;
+  active_disruption: boolean;
+  disruption_severity: "none" | "low" | "medium" | "high" | "critical";
+  supplier_substitutable?: boolean | null;
+  reference_date?: string | null;
+}
+
 export const reportCatalogSchema = z.object({
   reports: z.array(
     z.object({
@@ -1047,6 +1097,12 @@ export const createPrediction = (input: {
   active_disruption: boolean;
   horizon_days: number;
 }) => apiRequest("POST", "/api/v1/predictions", predictionSchema, input);
+
+export const evaluateStockoutCandidate = () =>
+  apiRequest("POST", "/api/v1/ml/stockout/evaluate", modelSchema, {});
+
+export const createStockoutPrediction = (input: StockoutPredictionInput) =>
+  apiRequest("POST", "/api/v1/ml/stockout/predict", stockoutPredictionSchema, input);
 
 export const fetchReportCatalog = () =>
   apiRequest("GET", "/api/v1/reports/catalog", reportCatalogSchema);

@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { AgentOperationsView } from "./AgentOperationsView";
 import { Badge, EmptyState, severityTone } from "./Primitives";
+import { StockoutRiskPanel } from "./StockoutRiskPanel";
 
 function PredictionsPanel({
   canWrite,
@@ -70,9 +71,10 @@ function PredictionsPanel({
   return (
     <section className="panel" style={{ marginTop: 16 }}>
       <div className="panel-header">
-        <span className="panel-title">Persisted Predictions</span>
+        <span className="panel-title">Supplier Delay Risk Predictions (Separate Model)</span>
         <span className="panel-sub">
-          <Badge tone="warn">synthetic_validation_only</Badge> promoted model inference
+          <Badge tone="warn">synthetic_validation_only</Badge> supplier late-delivery model output —
+          not stockout risk
         </span>
       </div>
       {canWrite && (
@@ -206,6 +208,7 @@ export function ModelsView({
         }}
         onError={onError}
       />
+      <StockoutRiskPanel canWrite={canWrite} onError={onError} />
       <PredictionsPanel canWrite={canWrite} onError={onError} />
     </div>
   );

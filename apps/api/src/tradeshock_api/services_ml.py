@@ -12,6 +12,7 @@ from tradeshock_database.lifecycle_models import MLModelVersionModel
 
 FEATURE_VERSION = "v1"
 TARGET_NAME = "late_delivery_risk"
+DELAY_MODEL_NAME = "supplier-delay-logreg"
 
 
 def _sigmoid(value: float) -> float:

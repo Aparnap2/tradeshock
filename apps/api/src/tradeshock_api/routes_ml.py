@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tradeshock_api.deps import get_auth_context, get_db_session, require_min_role
-from tradeshock_api.services_ml import predict_with_model
+from tradeshock_api.services_ml import DELAY_MODEL_NAME, predict_with_model
 from tradeshock_api.services_stockout import predict_stockout
 from tradeshock_contracts.intelligence import (
     PredictionRequest,
@@ -84,12 +84,15 @@ async def create_prediction(
         ).scalar_one_or_none()
         if model is None:
             raise NotFoundError("Model version not found.")
+        if model.model_name != DELAY_MODEL_NAME:
+            raise ConflictError("Model version is not a supplier delay risk model.")
     else:
         model = (
             await session.execute(
                 select(MLModelVersionModel)
                 .where(
                     MLModelVersionModel.tenant_id == ctx.tenant_id,
+                    MLModelVersionModel.model_name == DELAY_MODEL_NAME,
                     MLModelVersionModel.status == "promoted",
                 )
                 .order_by(MLModelVersionModel.promoted_at.desc())
@@ -98,8 +101,8 @@ async def create_prediction(
         ).scalar_one_or_none()
         if model is None:
             raise ConflictError(
-                "No promoted model version available. Run the synthetic baseline and "
-                "promote a model version before requesting predictions."
+                "No promoted supplier delay model version available. Run the synthetic "
+                "baseline and promote a model version before requesting predictions."
             )
     if model.status != "promoted":
         raise ConflictError("Model version must be promoted before predictions can use it.")

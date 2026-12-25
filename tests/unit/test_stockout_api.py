@@ -323,3 +323,38 @@ async def test_stockout_promotion_gate_rejects_failing_candidate() -> None:
             assert listed[0]["promoted_at"] is None
     finally:
         await db.dispose()
+
+
+async def test_promoted_stockout_model_is_not_reused_for_legacy_delay_predictions() -> None:
+    db = await make_sqlite_test_db()
+    try:
+        app = create_app(settings=_cfg(), db_handle=db)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            hdr = await _register(client, "stockout-separation")
+            evaluated = await client.post("/api/v1/ml/stockout/evaluate", headers=hdr)
+            assert evaluated.status_code == 201, evaluated.text
+            model_id = evaluated.json()["id"]
+            promoted = await client.post(f"/api/v1/models/{model_id}/promote", headers=hdr)
+            assert promoted.status_code == 200, promoted.text
+
+            legacy_payload = {
+                "entity_type": "supplier",
+                "entity_id": "SUP-TW-001",
+                "lead_time_days": 30,
+                "on_time_rate": 0.8,
+                "active_disruption": True,
+                "horizon_days": 14,
+            }
+            generic = await client.post("/api/v1/predictions", headers=hdr, json=legacy_payload)
+            assert generic.status_code == 409, generic.text
+            assert "supplier delay model" in generic.text.lower()
+
+            explicit = await client.post(
+                "/api/v1/predictions",
+                headers=hdr,
+                json={**legacy_payload, "model_id": model_id},
+            )
+            assert explicit.status_code == 409, explicit.text
+            assert "not a supplier delay risk model" in explicit.text.lower()
+    finally:
+        await db.dispose()

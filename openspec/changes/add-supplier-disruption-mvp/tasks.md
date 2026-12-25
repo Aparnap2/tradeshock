@@ -19,7 +19,7 @@
 - [x] 3.2 Implement deterministic stockout feature/prediction engine for 7/14/30 days with rule fallback
 - [x] 3.3 Implement chronological evaluation, baselines, calibration, and promotion gate
 - [x] 3.4 Persist/register stockout model candidate; add prediction API with explanations and tests
-- [ ] 3.5 Update model surfaces and API client for stockout prediction
+- [x] 3.5 Update model surfaces and API client for stockout prediction
 
 ## 4. Procurement scenario sandbox
 - [ ] 4.1 Implement deterministic procurement sandbox engine (delay, demand, alt lead time, emergency cost, partial fulfilment)
