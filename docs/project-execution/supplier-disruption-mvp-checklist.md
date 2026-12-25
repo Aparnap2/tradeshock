@@ -47,7 +47,7 @@ platform.
 - [x] 3.2 Deterministic feature/prediction engine with rule-based fallback
 - [x] 3.3 Synthetic evaluation with temporal split, baselines, metrics, and
   promotion gate
-- [ ] 3.4 Persist/register candidate; prediction API with explanations and tests
+- [x] 3.4 Persist/register candidate; prediction API with explanations and tests
 - [ ] 3.5 Update model UI/API client
 
 ### 4. Procurement scenario sandbox

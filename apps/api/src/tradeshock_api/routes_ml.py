@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
@@ -11,7 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tradeshock_api.deps import get_auth_context, get_db_session, require_min_role
 from tradeshock_api.services_ml import predict_with_model
-from tradeshock_contracts.intelligence import PredictionRequest, PredictionResponse
+from tradeshock_api.services_stockout import predict_stockout
+from tradeshock_contracts.intelligence import (
+    PredictionRequest,
+    PredictionResponse,
+    StockoutPredictionRequest,
+    StockoutPredictionResponse,
+)
+from tradeshock_contracts.lifecycle import MLModelVersionResponse
 from tradeshock_database.lifecycle_models import MLModelVersionModel, MLPredictionModel
 from tradeshock_database.repositories import AuditRepository
 from tradeshock_domain.auth import AuthContext, Role
@@ -37,6 +44,21 @@ def _prediction_response(row: MLPredictionModel) -> PredictionResponse:
         validation_scope=row.validation_scope,
         limitations=list(row.limitations),
         created_at=row.created_at,
+    )
+
+
+def _model_version_response(row: MLModelVersionModel) -> MLModelVersionResponse:
+    return MLModelVersionResponse(
+        id=row.id,
+        model_name=row.model_name,
+        version=row.version,
+        algorithm=row.algorithm,
+        validation_scope=row.validation_scope,
+        dataset_version=row.dataset_version,
+        status=row.status,
+        metrics=row.metrics,
+        limitations=list(row.limitations),
+        promoted_at=row.promoted_at,
     )
 
 
@@ -158,3 +180,82 @@ async def get_prediction(
     if row is None:
         raise NotFoundError("Prediction not found.")
     return _prediction_response(row)
+
+
+@router.post(
+    "/ml/stockout/predict",
+    response_model=StockoutPredictionResponse,
+)
+async def create_stockout_prediction(
+    body: StockoutPredictionRequest,
+    ctx: Annotated[AuthContext, Depends(require_min_role(Role.ANALYST))],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> StockoutPredictionResponse:
+    response = await predict_stockout(session, ctx.tenant_id, body)
+    await AuditRepository(session).record(
+        event_type="ml.stockout_prediction_created",
+        outcome="success",
+        correlation_id=ctx.correlation_id,
+        tenant_id=ctx.tenant_id,
+        actor_user_id=ctx.user_id,
+        metadata={
+            "prediction_id": str(response.id),
+            "sku_id": response.sku_id,
+            "model_version_id": (
+                str(response.model_version_id) if response.model_version_id else None
+            ),
+            "prediction_mode": response.prediction_mode,
+            "validation_scope": response.validation_scope,
+            "confidence": response.confidence,
+        },
+    )
+    await session.commit()
+    return response
+
+
+@router.post(
+    "/ml/stockout/evaluate",
+    response_model=MLModelVersionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def evaluate_stockout_candidate(
+    ctx: Annotated[AuthContext, Depends(require_min_role(Role.ADMIN))],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> MLModelVersionResponse:
+    import sys
+    from pathlib import Path
+
+    repo_root = str(Path(__file__).resolve().parents[4])
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    from ml.stockout_eval import run_stockout_evaluation
+
+    report = run_stockout_evaluation(owner_approved=False)
+    version = f"{report['version']}-{str(uuid4())[:6]}"
+    row = MLModelVersionModel(
+        id=uuid4(),
+        tenant_id=ctx.tenant_id,
+        model_name=str(report["model_name"]),
+        version=version,
+        algorithm=str(report["algorithm"]),
+        validation_scope=str(report["validation_scope"]),
+        dataset_version=str(report["dataset_version"]),
+        status="candidate",
+        metrics=report,
+        limitations=list(report["limitations"]),
+    )
+    session.add(row)
+    await AuditRepository(session).record(
+        event_type="ml.stockout_candidate_registered",
+        outcome="success",
+        correlation_id=ctx.correlation_id,
+        tenant_id=ctx.tenant_id,
+        actor_user_id=ctx.user_id,
+        metadata={
+            "model_name": row.model_name,
+            "version": version,
+            "validation_scope": row.validation_scope,
+        },
+    )
+    await session.commit()
+    return _model_version_response(row)

@@ -388,6 +388,54 @@ class PredictionResponse(StrictModel):
     created_at: datetime
 
 
+class StockoutPredictionRequest(StrictModel):
+    model_id: UUID | None = None
+    sku_id: str | None = Field(default=None, min_length=1, max_length=120)
+    available_qty: float | None = Field(default=None, ge=0)
+    avg_daily_demand: float | None = Field(default=None, ge=0)
+    open_po_qty: float | None = Field(default=None, ge=0)
+    next_po_expected_date: date | None = None
+    safety_stock_days: float | None = Field(default=None, ge=0)
+    reorder_point: float | None = Field(default=None, ge=0)
+    supplier_lead_time_days: float | None = Field(default=None, ge=0, le=365)
+    supplier_on_time_rate: float | None = Field(default=None, ge=0, le=1)
+    supplier_delay_count: int | None = Field(default=None, ge=0)
+    supplier_shipment_count: int | None = Field(default=None, ge=0)
+    supplier_concentration: float | None = Field(default=None, ge=0, le=1)
+    active_disruption: bool = False
+    disruption_severity: Literal["none", "low", "medium", "high", "critical"] = "none"
+    supplier_substitutable: bool | None = None
+    reference_date: date | None = None
+
+
+class StockoutFeatureContribution(StrictModel):
+    feature: str
+    contribution: float
+    value: float | None
+
+
+class StockoutPredictionResponse(StrictModel):
+    id: UUID
+    model_version_id: UUID | None
+    sku_id: str | None
+    horizon_7d_probability: float
+    horizon_14d_probability: float
+    horizon_30d_probability: float
+    horizon_7d_risk: str
+    horizon_14d_risk: str
+    horizon_30d_risk: str
+    feature_contributions: dict[str, list[StockoutFeatureContribution]]
+    model_name: str
+    model_version: str
+    prediction_mode: str
+    validation_scope: str
+    predicted_at: datetime
+    missing_inputs: list[str]
+    data_quality_score: float
+    confidence: str
+    limitations: list[str]
+
+
 # --- Reports ---
 
 

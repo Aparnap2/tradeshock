@@ -44,6 +44,7 @@ from tradeshock_api.services_lifecycle import (
 )
 from tradeshock_api.services_monitoring import evaluate_monitoring
 from tradeshock_api.services_rag import ingest_document, retrieve_all_ranked
+from tradeshock_api.services_stockout import STOCKOUT_MODEL_NAME
 from tradeshock_contracts.api import UsageRecordInput
 from tradeshock_contracts.config import AppSettings
 from tradeshock_contracts.lifecycle import (
@@ -1797,6 +1798,32 @@ async def promote_model(
     ).scalar_one_or_none()
     if row is None:
         raise NotFoundError("Model version not found.")
+    metrics: dict[str, Any] = dict(row.metrics) if isinstance(row.metrics, dict) else {}
+    if row.model_name == STOCKOUT_MODEL_NAME or "horizons" in metrics:
+        import sys
+        from pathlib import Path
+
+        repo_root = str(Path(__file__).resolve().parents[4])
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from ml.stockout_eval import evaluate_promotion_gate
+
+        decision = evaluate_promotion_gate(metrics, owner_approved=True)
+        if not decision.promoted:
+            raise ConflictError("Stockout promotion gate failed: " + "; ".join(decision.reasons))
+        previous_gate = metrics.get("promotion_gate")
+        thresholds: dict[str, Any] = {}
+        if isinstance(previous_gate, dict):
+            raw_thresholds = previous_gate.get("thresholds")
+            if isinstance(raw_thresholds, dict):
+                thresholds = dict(raw_thresholds)
+        metrics["promotion_gate"] = {
+            "owner_approved": True,
+            "passed": True,
+            "reasons": [],
+            "thresholds": thresholds,
+        }
+        row.metrics = metrics
     row.status = "promoted"
     row.promoted_by_user_id = ctx.user_id
     row.promoted_at = datetime.now(UTC)
