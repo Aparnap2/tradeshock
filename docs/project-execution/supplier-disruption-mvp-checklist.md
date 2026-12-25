@@ -39,7 +39,7 @@ platform.
 - [x] 2.1 Pure lifecycle phase/transition module with tests
 - [x] 2.2 Persist canonical phase and advance through ingest, investigation,
   approval, dispatch, and verification
-- [ ] 2.3 Reassessment/no-duplicate enforcement; expose lifecycle in API and UI
+- [x] 2.3 Reassessment/no-duplicate enforcement; expose lifecycle in API and UI
 
 ### 3. Stockout risk prediction
 - [ ] 3.1 Contract and evaluation protocol docs (7/14/30 days, features,

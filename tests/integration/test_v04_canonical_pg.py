@@ -99,6 +99,20 @@ async def test_pg_canonical_schema_columns_policies_and_rls() -> None:
                 )
             ).scalar_one_or_none()
             assert lifecycle_constraint == 1
+            unique_constraint = (
+                await session.execute(
+                    text(
+                        "SELECT 1 FROM pg_constraint c "
+                        "JOIN pg_class t ON t.oid = c.conrelid "
+                        "JOIN pg_namespace n ON n.oid = t.relnamespace "
+                        "WHERE n.nspname = 'investigations' "
+                        "AND t.relname = 'investigations' "
+                        "AND c.conname = 'uq_investigations_tenant_event' "
+                        "AND c.contype = 'u'"
+                    )
+                )
+            ).scalar_one_or_none()
+            assert unique_constraint == 1
 
             # Every canonical business table has RLS enabled with a tenant policy.
             rows = (

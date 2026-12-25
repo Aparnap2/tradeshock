@@ -149,6 +149,15 @@ def transition(
     return target
 
 
+def reopen_for_reassessment(current: LifecyclePhase, *, reason: str) -> LifecyclePhase:
+    """Reopen the same investigation at needs_more_evidence from any phase."""
+    if not reason or not reason.strip():
+        raise LifecycleTransitionError("Reassessment requires a reason.")
+    if current is LifecyclePhase.NEEDS_MORE_EVIDENCE:
+        return current
+    return LifecyclePhase.NEEDS_MORE_EVIDENCE
+
+
 def is_terminal(phase: LifecyclePhase) -> bool:
     """Return whether a phase has no outgoing transitions."""
     return phase in TERMINAL_PHASES

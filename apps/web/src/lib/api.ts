@@ -249,6 +249,8 @@ export const investigationSchema = z.object({
   failure_reason: z.string().nullable().optional(),
   stages_completed: z.array(z.string()).optional(),
   resumed_from_checkpoint: z.boolean().optional(),
+  lifecycle_phase: z.string().optional(),
+  lifecycle_reason: z.string().nullable().optional(),
 });
 
 export const scenarioSchema = z.object({

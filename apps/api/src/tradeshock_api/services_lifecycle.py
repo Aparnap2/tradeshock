@@ -12,7 +12,11 @@ from tradeshock_database.lifecycle_models import (
     InvestigationModel,
     RecommendationModel,
 )
-from tradeshock_domain.lifecycle import LifecyclePhase, transition
+from tradeshock_domain.lifecycle import (
+    LifecyclePhase,
+    reopen_for_reassessment,
+    transition,
+)
 
 
 def apply_phase(
@@ -35,6 +39,23 @@ def apply_phase(
         {"step": f"lifecycle:{applied.value}", "reason": reason},
     ]
     return applied
+
+
+def reopen_investigation_for_reassessment(
+    inv: InvestigationModel, *, reason: str
+) -> LifecyclePhase:
+    """Reopen the persisted investigation at needs_more_evidence without duplicating it."""
+    label = f"reassessment:{reason}"[:500]
+    current = LifecyclePhase(inv.lifecycle_phase)
+    target = reopen_for_reassessment(current, reason=label)
+    inv.lifecycle_reason = label
+    if current is not target:
+        inv.lifecycle_phase = target.value
+        inv.trace_log = [
+            *inv.trace_log,
+            {"step": f"lifecycle:{target.value}", "reason": label},
+        ]
+    return target
 
 
 async def advance_investigation_phase(

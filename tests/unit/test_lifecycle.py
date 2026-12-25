@@ -15,6 +15,7 @@ from tradeshock_domain.lifecycle import (
     can_transition,
     is_resumable,
     is_terminal,
+    reopen_for_reassessment,
     transition,
 )
 
@@ -104,3 +105,12 @@ def test_lifecycle_graph_invariants() -> None:
     assert is_resumable(LifecyclePhase.DECISION_READY)
     assert is_resumable(LifecyclePhase.APPROVED)
     assert not is_resumable(LifecyclePhase.DETECTED)
+
+
+def test_reassessment_reopens_any_phase_at_needs_more_evidence_with_reason() -> None:
+    for phase in LifecyclePhase:
+        assert reopen_for_reassessment(phase, reason="new evidence") is (
+            LifecyclePhase.NEEDS_MORE_EVIDENCE
+        )
+    with pytest.raises(LifecycleTransitionError):
+        reopen_for_reassessment(LifecyclePhase.VERIFIED, reason="   ")

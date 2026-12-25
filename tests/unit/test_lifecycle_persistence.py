@@ -78,7 +78,18 @@ async def test_investigation_lifecycle_advances_through_approval_dispatch_verifi
                 json={"event_id": ev.json()["id"], "disruption_days": 30},
             )
             assert inv_resp.status_code == 201, inv_resp.text
-            inv_id = inv_resp.json()["id"]
+            inv_body = inv_resp.json()
+            inv_id = inv_body["id"]
+            assert inv_body["lifecycle_phase"] == "decision_ready"
+            assert inv_body["lifecycle_reason"]
+
+            # Same event cannot create a duplicate investigation; reassess in place.
+            duplicate = await client.post(
+                "/api/v1/investigations",
+                headers=hdr,
+                json={"event_id": ev.json()["id"], "disruption_days": 30},
+            )
+            assert duplicate.status_code == 409
 
             row = await _phase_row(db, inv_id)
             assert row.lifecycle_phase == "decision_ready"
@@ -148,6 +159,45 @@ async def test_investigation_lifecycle_advances_through_approval_dispatch_verifi
                 "lifecycle:dispatched",
                 "lifecycle:verified",
             ]
+
+            # Reassessment reopens the persisted investigation rather than duplicating it.
+            reassessed = await client.post(
+                f"/api/v1/investigations/{inv_id}/reassess",
+                headers=hdr,
+                json={"reason": "new supplier evidence", "disruption_days": 30},
+            )
+            assert reassessed.status_code == 200, reassessed.text
+            re_body = reassessed.json()
+            assert re_body["id"] == inv_id
+            assert re_body["lifecycle_phase"] == "decision_ready"
+            row = await _phase_row(db, inv_id)
+            assert row.lifecycle_phase == "decision_ready"
+            all_steps = [
+                str(entry["step"])
+                for entry in row.trace_log
+                if str(entry.get("step", "")).startswith("lifecycle:")
+            ]
+            assert "lifecycle:needs_more_evidence" in all_steps
+            assert all_steps.count("lifecycle:needs_more_evidence") == 1
+            reopen_entries = [
+                entry
+                for entry in row.trace_log
+                if entry.get("step") == "lifecycle:needs_more_evidence"
+            ]
+            assert "new supplier evidence" in str(reopen_entries[0]["reason"])
+            async with db.session_factory() as session:
+                rows = (
+                    (
+                        await session.execute(
+                            select(InvestigationModel).where(
+                                InvestigationModel.event_id == UUID(ev.json()["id"])
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                assert len(rows) == 1
     finally:
         await db.dispose()
 

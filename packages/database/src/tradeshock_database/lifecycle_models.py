@@ -195,6 +195,7 @@ class EventCorroborationModel(Base):
 class InvestigationModel(Base):
     __tablename__ = "investigations"
     __table_args__ = (
+        UniqueConstraint("tenant_id", "event_id", name="uq_investigations_tenant_event"),
         Index("ix_investigations_tenant_status", "tenant_id", "status"),
         {"schema": "investigations"},
     )

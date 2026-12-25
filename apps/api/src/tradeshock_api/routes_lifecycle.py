@@ -40,6 +40,7 @@ from tradeshock_api.services_lifecycle import (
     advance_investigation_for_approval,
     advance_investigation_for_verification,
     apply_phase,
+    reopen_investigation_for_reassessment,
 )
 from tradeshock_api.services_monitoring import evaluate_monitoring
 from tradeshock_api.services_rag import ingest_document, retrieve_all_ranked
@@ -179,6 +180,8 @@ def _investigation_response(
         failure_reason=inv.failure_reason,
         stages_completed=stages_completed,
         resumed_from_checkpoint=resumed,
+        lifecycle_phase=inv.lifecycle_phase,
+        lifecycle_reason=inv.lifecycle_reason,
     )
 
 
@@ -841,6 +844,19 @@ async def create_investigation(
     if ev is None:
         raise NotFoundError("Event not found.")
 
+    existing = (
+        await session.execute(
+            select(InvestigationModel.id).where(
+                InvestigationModel.tenant_id == ctx.tenant_id,
+                InvestigationModel.event_id == ev.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise ConflictError(
+            f"Investigation {existing} already exists for this event; use reassess instead."
+        )
+
     exposure, sup_ids = await compute_exposure(session, ctx.tenant_id, ev)
     inv = InvestigationModel(
         id=uuid4(),
@@ -856,8 +872,14 @@ async def create_investigation(
         trace_log=[{"step": "lifecycle:detected", "reason": "investigation_created_from_event"}],
         engine_mode="MOCK_LLM",
     )
-    session.add(inv)
-    await session.flush()
+    try:
+        async with session.begin_nested():
+            session.add(inv)
+            await session.flush()
+    except IntegrityError:
+        raise ConflictError(
+            "An investigation already exists for this event; use reassess instead."
+        ) from None
 
     ev_item = EvidenceItemModel(
         id=uuid4(),
@@ -1015,15 +1037,7 @@ async def reassess_investigation(
     reason = body.reason if body is not None else "manual_reassessment"
     exposure, sup_ids = await compute_exposure(session, ctx.tenant_id, ev)
     inv.exposure_snapshot = exposure.model_dump(mode="json")
-    current_phase = LifecyclePhase(inv.lifecycle_phase)
-    if can_transition(current_phase, LifecyclePhase.NEEDS_MORE_EVIDENCE):
-        apply_phase(
-            inv,
-            LifecyclePhase.NEEDS_MORE_EVIDENCE,
-            reason=f"reassessment:{reason}"[:500],
-        )
-    elif current_phase is LifecyclePhase.NEEDS_MORE_EVIDENCE:
-        inv.lifecycle_reason = f"reassessment:{reason}"[:500]
+    reopen_investigation_for_reassessment(inv, reason=reason)
     inv.stage = "reassessing"
     inv.heartbeat_at = datetime.now(UTC)
     await session.commit()

@@ -55,7 +55,9 @@ export function InvestigationWorkspaceView({
             >
               <strong style={{ fontSize: 12.5 }}>{ev?.title ?? inv.event_id.slice(0, 8)}</strong>
               <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-                <Badge tone={severityTone(inv.status)}>{inv.status}</Badge>
+                <Badge tone={severityTone(inv.lifecycle_phase ?? inv.status)}>
+                  {inv.lifecycle_phase ?? inv.status}
+                </Badge>
                 <Badge tone="neutral">conf {inv.confidence}</Badge>
                 {inv.has_conflicts && <Badge tone="warn">conflict</Badge>}
               </div>
@@ -81,7 +83,9 @@ export function InvestigationWorkspaceView({
                 </p>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <Badge tone={severityTone(active.status)}>{active.status}</Badge>
+                <Badge tone={severityTone(active.lifecycle_phase ?? active.status)}>
+                  phase {active.lifecycle_phase ?? active.status}
+                </Badge>
                 {active.has_conflicts && <Badge tone="warn">Conflicts Preserved</Badge>}
                 <button type="button" className="btn btn-sm" onClick={onOpenDecisions}>
                   Review Decisions
@@ -120,6 +124,11 @@ export function InvestigationWorkspaceView({
               {active.resumed_from_checkpoint && <Badge tone="warn">resumed from checkpoint</Badge>}
               {active.failure_reason && <Badge tone="crit">{active.failure_reason}</Badge>}
             </p>
+            {active.lifecycle_reason && (
+              <p className="panel-sub" style={{ margin: "0 0 12px" }}>
+                Lifecycle reason: {active.lifecycle_reason}
+              </p>
+            )}
 
             <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
               <div className="kpi-card">

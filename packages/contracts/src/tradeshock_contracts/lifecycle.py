@@ -169,6 +169,8 @@ class InvestigationResponse(StrictModel):
     failure_reason: str | None = None
     stages_completed: list[str] = Field(default_factory=list)
     resumed_from_checkpoint: bool = False
+    lifecycle_phase: str = "detected"
+    lifecycle_reason: str | None = None
 
 
 class ScenarioCreateRequest(StrictModel):
