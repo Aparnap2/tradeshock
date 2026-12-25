@@ -58,7 +58,7 @@ platform.
 - [x] 4.3 Scenario UI inputs/outputs
 
 ### 5. Qualification suite
-- [ ] 5.1 20–30 deterministic business scenarios with expected outcomes,
+- [x] 5.1 20–30 deterministic business scenarios with expected outcomes,
   including adversarial cases
 - [ ] 5.2 Automated acceptance tests around the suite
 - [ ] 5.3 Measure detection latency, investigation completion rate, citation

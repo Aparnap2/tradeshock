@@ -27,7 +27,7 @@
 - [x] 4.3 Update scenario UI for sandbox inputs and outputs
 
 ## 5. Qualification suite
-- [ ] 5.1 Create 20–30 deterministic business scenarios with expected outcomes (including all adversarial cases)
+- [x] 5.1 Create 20–30 deterministic business scenarios with expected outcomes (including all adversarial cases)
 - [ ] 5.2 Add automated acceptance tests around the scenario suite
 - [ ] 5.3 Measure detection latency, completion rate, citation validity, calibration, exposure correctness, false positives, reproducibility, recovery, and cost
 
