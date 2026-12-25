@@ -44,7 +44,7 @@ platform.
 ### 3. Stockout risk prediction
 - [x] 3.1 Contract and evaluation protocol docs (7/14/30 days, features,
   outputs, chronological split, baselines, calibration, promotion gate)
-- [ ] 3.2 Deterministic feature/prediction engine with rule-based fallback
+- [x] 3.2 Deterministic feature/prediction engine with rule-based fallback
 - [ ] 3.3 Synthetic evaluation with temporal split, baselines, metrics, and
   promotion gate
 - [ ] 3.4 Persist/register candidate; prediction API with explanations and tests
