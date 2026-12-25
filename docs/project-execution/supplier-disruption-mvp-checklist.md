@@ -55,7 +55,7 @@ platform.
   alternative supplier lead time, emergency cost, partial fulfilment)
 - [x] 4.2 Persist/API sandbox runs with missing-input reporting and
   non-mutation test
-- [ ] 4.3 Scenario UI inputs/outputs
+- [x] 4.3 Scenario UI inputs/outputs
 
 ### 5. Qualification suite
 - [ ] 5.1 20–30 deterministic business scenarios with expected outcomes,

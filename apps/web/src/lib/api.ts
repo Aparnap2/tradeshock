@@ -644,6 +644,34 @@ export const runScenario = (input: {
   alt_sourcing_premium_rate: number;
 }) => apiRequest("POST", "/api/v1/scenarios", scenarioSchema, input);
 
+export interface SandboxScenarioInput {
+  name?: string;
+  delay_days?: number;
+  demand_multiplier?: number;
+  alternative_supplier_lead_time_days?: number | null;
+  alternative_supplier_qualified?: boolean;
+  emergency_procurement_premium_rate?: number;
+  alternative_supplier_premium_rate?: number;
+  partial_fulfilment_ratio?: number;
+  injected_failure_mode?: string | null;
+  seed?: number;
+  sku_inputs?: Array<{
+    sku_code: string;
+    available_inventory?: number | null;
+    avg_daily_demand?: number | null;
+    open_po_qty?: number | null;
+    unit_cost?: number | null;
+    selling_price?: number | null;
+    currency?: string | null;
+  }>;
+}
+
+export const createSandboxScenario = (input: SandboxScenarioInput) =>
+  apiRequest("POST", "/api/v1/sandbox/scenarios", scenarioSchema, input);
+
+export const fetchSandboxScenarios = () =>
+  apiRequest("GET", "/api/v1/sandbox/scenarios", z.array(scenarioSchema));
+
 export const decideRecommendation = (
   recId: string,
   decision_status: "accepted" | "rejected",

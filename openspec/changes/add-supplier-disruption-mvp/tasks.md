@@ -24,7 +24,7 @@
 ## 4. Procurement scenario sandbox
 - [x] 4.1 Implement deterministic procurement sandbox engine (delay, demand, alt lead time, emergency cost, partial fulfilment)
 - [x] 4.2 Persist/API sandbox scenarios with missing-input reporting and reset/non-mutation test
-- [ ] 4.3 Update scenario UI for sandbox inputs and outputs
+- [x] 4.3 Update scenario UI for sandbox inputs and outputs
 
 ## 5. Qualification suite
 - [ ] 5.1 Create 20–30 deterministic business scenarios with expected outcomes (including all adversarial cases)

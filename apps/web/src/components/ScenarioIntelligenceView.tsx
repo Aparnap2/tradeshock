@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { runScenario, type InvestigationRow, type ScenarioRow } from "@/lib/api";
+import {
+  createSandboxScenario,
+  runScenario,
+  type InvestigationRow,
+  type ScenarioRow,
+} from "@/lib/api";
 import { Badge, EmptyState, formatUsd } from "./Primitives";
 
 interface ComparisonEntry {
@@ -11,6 +16,124 @@ interface ComparisonEntry {
   total_revenue_at_risk: string | null;
   total_disruption_cost: string | null;
   stockout_skus: number;
+}
+
+interface SandboxSkuResult {
+  sku_code: string;
+  currency: string | null;
+  effective_daily_demand: string | null;
+  incoming_units: string | null;
+  supply_units: string | null;
+  coverage_days: string | null;
+  stockout_days: string | null;
+  unmet_units: string | null;
+  lost_revenue: string | null;
+  lost_margin: string | null;
+  emergency_procurement_units: string | null;
+  emergency_procurement_premium_cost: string | null;
+  emergency_procurement_cost: string | null;
+  alternative_supplier_applicable: boolean;
+  alternative_stockout_days: string | null;
+  alternative_supplier_cost: string | null;
+  missing_inputs: string[];
+  formula_version: string;
+}
+
+interface SandboxCurrencyTotals {
+  currency: string;
+  sku_count: number;
+  total_lost_revenue: string | null;
+  total_lost_margin: string | null;
+  total_emergency_procurement_premium_cost: string | null;
+  total_emergency_procurement_cost: string | null;
+  total_alternative_supplier_cost: string | null;
+}
+
+interface SandboxAggregate {
+  total_stockout_days: string | null;
+  total_unmet_units: string | null;
+  stockout_sku_count: number;
+  currency_totals: SandboxCurrencyTotals[];
+  missing_inputs: string[];
+  formula_version: string;
+}
+
+interface SandboxOutputs {
+  formula_version: string;
+  scenario_name: string | null;
+  delay_days: number;
+  injected_failure_mode: string | null;
+  per_sku: SandboxSkuResult[];
+  aggregate: SandboxAggregate;
+}
+
+function isSandboxScenario(scenario: ScenarioRow): boolean {
+  return scenario.formula_version.startsWith("procurement_sandbox");
+}
+
+function SandboxScenarioCard({ scenario }: { scenario: ScenarioRow }) {
+  const outputs = scenario.outputs_snapshot as unknown as SandboxOutputs;
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <div>
+          <h3 className="panel-title">{scenario.name}</h3>
+          <p className="panel-sub mono">
+            formula {scenario.formula_version} · delay {outputs.delay_days}d
+          </p>
+        </div>
+        {scenario.missing_inputs.length > 0 && (
+          <Badge tone="warn">missing: {scenario.missing_inputs.join(", ")}</Badge>
+        )}
+      </div>
+      {outputs.per_sku.length > 0 ? (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th className="num">Coverage (d)</th>
+                <th className="num">Stockout (d)</th>
+                <th className="num">Unmet units</th>
+                <th className="num">Lost margin</th>
+                <th className="num">Emergency cost</th>
+                <th className="num">Alternative cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {outputs.per_sku.map((row) => (
+                <tr key={row.sku_code}>
+                  <td className="mono">{row.sku_code}</td>
+                  <td className="num">{row.coverage_days ?? "—"}</td>
+                  <td className="num">{row.stockout_days ?? "—"}</td>
+                  <td className="num">{row.unmet_units ?? "—"}</td>
+                  <td className="num">{row.lost_margin ?? "—"}</td>
+                  <td className="num">{row.emergency_procurement_cost ?? "—"}</td>
+                  <td className="num">{row.alternative_supplier_cost ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="panel-sub">No SKU rows (missing SKU inputs).</p>
+      )}
+      <dl className="dl-kv">
+        <dt>Total stockout days</dt>
+        <dd className="num">{outputs.aggregate.total_stockout_days ?? "—"}</dd>
+        <dt>Total unmet units</dt>
+        <dd className="num">{outputs.aggregate.total_unmet_units ?? "—"}</dd>
+        <dt>Stockout SKUs</dt>
+        <dd className="num">{outputs.aggregate.stockout_sku_count}</dd>
+        {outputs.aggregate.currency_totals.length > 0 && (
+          <>
+            <dt>Currency totals</dt>
+            <dd>{outputs.aggregate.currency_totals.map((c) => c.currency).join(", ")}</dd>
+          </>
+        )}
+      </dl>
+    </section>
+  );
 }
 
 export function ScenarioIntelligenceView({
@@ -32,6 +155,15 @@ export function ScenarioIntelligenceView({
   const [worstDays, setWorstDays] = useState(60);
   const [running, setRunning] = useState(false);
 
+  const [sandboxDelayDays, setSandboxDelayDays] = useState(14);
+  const [sandboxDemandMultiplier, setSandboxDemandMultiplier] = useState(1);
+  const [sandboxAltLeadTime, setSandboxAltLeadTime] = useState("");
+  const [sandboxAltQualified, setSandboxAltQualified] = useState(false);
+  const [sandboxEmergencyPremium, setSandboxEmergencyPremium] = useState(0.2);
+  const [sandboxAltPremium, setSandboxAltPremium] = useState(0);
+  const [sandboxPartialRatio, setSandboxPartialRatio] = useState(1);
+  const [sandboxRunning, setSandboxRunning] = useState(false);
+
   async function handleRun(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setRunning(true);
@@ -50,6 +182,30 @@ export function ScenarioIntelligenceView({
       onError(err instanceof Error ? err.message : "Scenario calculation failed.");
     } finally {
       setRunning(false);
+    }
+  }
+
+  async function handleSandboxRun(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSandboxRunning(true);
+    try {
+      await createSandboxScenario({
+        name: "Procurement sandbox",
+        delay_days: sandboxDelayDays,
+        demand_multiplier: sandboxDemandMultiplier,
+        alternative_supplier_lead_time_days: sandboxAltLeadTime.trim()
+          ? Number(sandboxAltLeadTime)
+          : null,
+        alternative_supplier_qualified: sandboxAltQualified,
+        emergency_procurement_premium_rate: sandboxEmergencyPremium,
+        alternative_supplier_premium_rate: sandboxAltPremium,
+        partial_fulfilment_ratio: sandboxPartialRatio,
+      });
+      await onRefresh();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Sandbox scenario failed.");
+    } finally {
+      setSandboxRunning(false);
     }
   }
 
@@ -125,6 +281,115 @@ export function ScenarioIntelligenceView({
         )}
       </section>
 
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Procurement Sandbox</h2>
+            <p className="panel-sub">
+              Deterministic seeded environment with delay, demand, alternative sourcing, emergency
+              procurement cost, and partial fulfilment.
+            </p>
+          </div>
+          <Badge tone="info">procurement_sandbox_v1.0.0</Badge>
+        </div>
+        {canWrite && (
+          <form
+            onSubmit={(e) => void handleSandboxRun(e)}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr)) auto",
+              gap: 10,
+              alignItems: "end",
+              padding: 12,
+              background: "var(--bg-elevated)",
+              borderRadius: "var(--radius-sm)",
+              border: "1px solid var(--border)",
+            }}
+          >
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sb-delay">Delay (d)</label>
+              <input
+                id="sb-delay"
+                type="number"
+                min={1}
+                max={365}
+                value={sandboxDelayDays}
+                onChange={(e) => setSandboxDelayDays(Number(e.target.value))}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sb-demand">Demand multiplier</label>
+              <input
+                id="sb-demand"
+                type="number"
+                min={0.1}
+                step="0.1"
+                value={sandboxDemandMultiplier}
+                onChange={(e) => setSandboxDemandMultiplier(Number(e.target.value))}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sb-alt-lead">Alt lead time (d, optional)</label>
+              <input
+                id="sb-alt-lead"
+                type="number"
+                min={0}
+                max={365}
+                value={sandboxAltLeadTime}
+                onChange={(e) => setSandboxAltLeadTime(e.target.value)}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sb-alt-premium">Alt premium</label>
+              <input
+                id="sb-alt-premium"
+                type="number"
+                min={0}
+                max={1}
+                step="0.1"
+                value={sandboxAltPremium}
+                onChange={(e) => setSandboxAltPremium(Number(e.target.value))}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sb-emergency-premium">Emergency premium</label>
+              <input
+                id="sb-emergency-premium"
+                type="number"
+                min={0}
+                max={2}
+                step="0.1"
+                value={sandboxEmergencyPremium}
+                onChange={(e) => setSandboxEmergencyPremium(Number(e.target.value))}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sb-partial">Partial fulfilment</label>
+              <input
+                id="sb-partial"
+                type="number"
+                min={0}
+                max={1}
+                step="0.1"
+                value={sandboxPartialRatio}
+                onChange={(e) => setSandboxPartialRatio(Number(e.target.value))}
+              />
+            </div>
+            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input
+                type="checkbox"
+                checked={sandboxAltQualified}
+                onChange={(e) => setSandboxAltQualified(e.target.checked)}
+              />
+              Alternative supplier qualified
+            </label>
+            <button type="submit" className="btn btn-sm" disabled={sandboxRunning}>
+              {sandboxRunning ? "Running…" : "Run sandbox scenario"}
+            </button>
+          </form>
+        )}
+      </section>
+
       {scenarios.length === 0 ? (
         <EmptyState
           title="No persisted scenario runs"
@@ -132,6 +397,9 @@ export function ScenarioIntelligenceView({
         />
       ) : (
         scenarios.map((sc) => {
+          if (isSandboxScenario(sc)) {
+            return <SandboxScenarioCard key={sc.id} scenario={sc} />;
+          }
           const rawComps = sc.outputs_snapshot.comparisons;
           const comps = Array.isArray(rawComps) ? (rawComps as ComparisonEntry[]) : [];
           const maxCost = Math.max(1, ...comps.map((c) => Number(c.total_disruption_cost ?? 0)));
